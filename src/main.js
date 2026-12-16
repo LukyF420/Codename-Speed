@@ -1,0 +1,470 @@
+// Entry point: input, game flow, flight, camera, main loop.
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+import { renderer, scene, camera, clamp, damp, raceGroup, openGroup } from './core.js';
+import { messageEl, menuEl, skinSelect } from './dom.js';
+import { state, keys, pointer, forward, speedFraction } from './state.js';
+import { audio, initAudio, updateAudio, beep } from './audio.js';
+import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
+import { ship, shipModel, SKINS, plane, setSkin, stepSkin } from './planes.js';
+import { triggerExplosion, stopAllExplosions, updateExplosions, updateSpeedLines, updateEffects } from './effects.js';
+import { npcs, updateNpcs, resetNpcs, updateNpcSpotting, destroyNpc } from './npcs.js';
+import { updateWeapons, resetWeapons } from './weapons.js';
+import { setMessage, updateHud, drawCrosshair, refreshSkinOptions, showReward, formatTime, setSurvivalBest } from './hud.js';
+import { unlock } from './rewards.js';
+import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoostPacks, updateBoostPacks } from './survival.js';
+
+// ============================================================================
+// Input
+// ============================================================================
+
+window.addEventListener('keydown', (e) => {
+  keys.add(e.code);
+  if (e.code === 'KeyR') restart();
+  const startRace = e.code === 'Enter' || e.code === 'NumpadEnter';
+  const startOpen = e.code === 'KeyO';
+  const startSurvival = e.code === 'KeyS' && !e.ctrlKey;
+  if (state.mode === 'ready') {
+    // menu: A/D or Left/Right switch the plane. preventDefault so a focused
+    // dropdown doesn't also change its value on the same key press.
+    if (e.code === 'KeyA' || e.code === 'ArrowLeft') { stepSkin(-1); e.preventDefault(); }
+    if (e.code === 'KeyD' || e.code === 'ArrowRight') { stepSkin(1); e.preventDefault(); }
+  }
+  if ((startRace || startOpen || startSurvival) && state.mode === 'ready') {
+    e.preventDefault(); // (S: a focused dropdown would otherwise jump to "Stingray")
+    // a key press counts as a user gesture, so audio may start here
+    initAudio();
+    if (audio && audio.ctx.state === 'suspended') audio.ctx.resume();
+    startGame(startRace ? 'race' : 'open', startSurvival);
+  }
+  if (e.code === 'Space') e.preventDefault();
+  // Ctrl = air brake: stop Ctrl+A / S / D (select all / save / bookmark) from reaching the browser.
+  // Ctrl+W (close tab) can't be blocked by a web page - that's why the right mouse button brakes too.
+  if (e.ctrlKey && (e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD')) e.preventDefault();
+});
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+// left mouse button = fire, right mouse button = air brake (see pointer in state.js)
+window.addEventListener('mousedown', (e) => {
+  if (e.button === 0 && state.mode !== 'ready') pointer.fire = true;
+  if (e.button === 2 && state.mode !== 'ready') pointer.brake = true;
+});
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 0) pointer.fire = false;
+  if (e.button === 2) pointer.brake = false;
+});
+// no right-click menu in flight (right mouse = brake)
+window.addEventListener('contextmenu', (e) => {
+  if (state.mode !== 'ready') e.preventDefault();
+});
+window.addEventListener('blur', () => {
+  keys.clear();
+  pointer.fire = false;
+  pointer.brake = false;
+});
+
+const axis = (pos, neg) => (keys.has(pos) ? 1 : 0) - (keys.has(neg) ? 1 : 0);
+
+const prevPos = new THREE.Vector3();
+
+function placeShip(pos, dir) {
+  ship.position.copy(pos);
+  prevPos.copy(pos);
+  // point the ship along dir, wings level
+  shipEuler.set(Math.asin(clamp(dir.y, -1, 1)), Math.atan2(-dir.x, -dir.z), 0);
+  ship.quaternion.setFromEuler(shipEuler);
+  state.yawRate = 0;
+  state.pitchRate = 0;
+}
+
+function setWorld(world) {
+  state.world = world;
+  raceGroup.visible = world === 'race';
+  openGroup.visible = world === 'open';
+  if (world === 'race') {
+    state.checkpoint.pos.copy(track.getPointAt(0));
+    state.checkpoint.dir.copy(track.getTangentAt(0)).normalize();
+  } else {
+    state.checkpoint.pos.copy(openSpawn.pos);
+    state.checkpoint.dir.copy(openSpawn.dir);
+  }
+  placeShip(state.checkpoint.pos, state.checkpoint.dir);
+  snapCamera();
+}
+
+// Back to the start screen (the race map is shown in the background)
+function restart() {
+  state.mode = 'ready';
+  state.time = 0;
+  state.speed = 0;
+  state.boost = 1;
+  state.boostLock = 0;
+  state.nextRing = 0;
+  state.ringsHit = 0;
+  state.invulnerable = 0;
+  state.exploding = 0;
+  state.shake = 0;
+  state.kills = 0;
+  state.survival = false;
+  stopAllExplosions();
+  resetWeapons();
+  clearHunterShots();
+  resetBoostPacks(false);
+  setSurvivalBest(loadSurvivalBest());
+  rings.forEach((r) => { r.mesh.visible = true; });
+  shipModel.rotation.z = 0; // no leftover bank in the menu preview
+  setWorld('race');
+  setMessage('');
+  menuEl.style.display = '';
+}
+
+// survival: true = Survival mode (open world map, the NPCs hunt you)
+function startGame(world, survival = false) {
+  menuEl.style.display = 'none';
+  skinSelect.blur(); // W/S/arrows must not change the dropdown during flight
+  shipModel.rotation.y = 0; // undo the menu spin
+  setWorld(world);
+  state.kills = 0;
+  state.survival = survival;
+  state.level = 1;
+  resetWeapons();
+  if (survival) resetHunters();
+  else clearHunterShots(); // (also hides the health packs)
+  resetBoostPacks(world === 'open'); // boost packs: Open World + Survival
+  if (!survival && world === 'open') resetNpcs();
+  state.mode = 'countdown';
+  state.countdown = CONFIG.countdown;
+}
+
+// Crash anywhere: blow up, then respawn after CONFIG.explosionTime (see updateFlight)
+function crash() {
+  triggerExplosion(ship.position, forward.clone().multiplyScalar(state.speed));
+  state.exploding = CONFIG.explosionTime;
+  state.speed = 0;
+  state.boosting = false;
+  state.braking = false;
+  state.shake = 1.5;
+  state.flash = 0.5;
+  beep(70, 0.6, 'sawtooth', 0.3);
+  beep(45, 0.9, 'square', 0.2);
+  if (state.survival) endSurvival(); // no respawn in Survival
+}
+
+// ============================================================================
+// Survival — game over + best time (localStorage 'speed.survivalBest', seconds)
+// ============================================================================
+function loadSurvivalBest() {
+  try { return Number(localStorage.getItem('speed.survivalBest')) || 0; } catch { return 0; }
+}
+
+function endSurvival() {
+  state.mode = 'over'; // the ship stays blown up, hunters circle, timer stopped
+  const time = state.time;
+  const best = loadSurvivalBest();
+  const isNew = time > best;
+  if (isNew) {
+    try { localStorage.setItem('speed.survivalBest', String(time)); } catch { /* storage blocked */ }
+  }
+  setMessage(`SURVIVED ${formatTime(time)}`,
+    `${state.kills} kills &nbsp;·&nbsp; ${isNew ? 'NEW BEST!' : `Best ${formatTime(best)}`} &nbsp;·&nbsp; R for menu`);
+}
+
+// hunters get faster every minute: announce it
+function checkSurvivalLevel() {
+  const level = survivalLevel();
+  if (level > state.level) {
+    state.level = level;
+    showReward(`HUNTERS FASTER · LEVEL ${level}`);
+    beep(520, 0.2, 'sawtooth', 0.12);
+    setTimeout(() => beep(390, 0.35, 'sawtooth', 0.12), 180);
+  }
+}
+
+function respawn() {
+  placeShip(state.checkpoint.pos, state.checkpoint.dir);
+  state.speed = plane().cruise * 0.4;
+  state.invulnerable = CONFIG.crashInvulnerable;
+  snapCamera();
+}
+
+// ============================================================================
+// Update
+// ============================================================================
+const tmpV = new THREE.Vector3();
+const tmpV2 = new THREE.Vector3();
+const shipEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const shipUp = new THREE.Vector3();
+const levelUp = new THREE.Vector3();
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+
+// Roll the ship (around its forward axis) toward wings-level. Works upside down too.
+function autoLevel(dt) {
+  forward.set(0, 0, -1).applyQuaternion(ship.quaternion);
+  shipUp.set(0, 1, 0).applyQuaternion(ship.quaternion);
+  // "level" up = world up with the forward component removed
+  levelUp.copy(WORLD_UP).addScaledVector(forward, -forward.y);
+  const len = levelUp.length();
+  if (len < 0.15) return; // pointing (almost) straight up/down: no clear "upright", leave it
+  levelUp.divideScalar(len);
+  // signed angle from shipUp to levelUp, measured around forward
+  const angle = Math.atan2(tmpV.crossVectors(shipUp, levelUp).dot(forward), shipUp.dot(levelUp));
+  // local +Z points backward, so rotating around forward by +a = rotateZ(-a)
+  ship.rotateZ(-angle * damp(CONFIG.autoLevel, dt));
+}
+
+function updateFlight(dt) {
+  // --- blown up: wait, then respawn ---
+  if (state.exploding > 0) {
+    state.exploding -= dt;
+    if (state.exploding <= 0) {
+      state.exploding = 0;
+      respawn();
+    }
+    return;
+  }
+
+  // --- steering input ---
+  let yawIn = axis('KeyA', 'KeyD') + axis('ArrowLeft', 'ArrowRight');
+  let pitchIn = axis('KeyS', 'KeyW') + axis('ArrowDown', 'ArrowUp');
+  yawIn = clamp(yawIn, -1, 1);
+  pitchIn = clamp(pitchIn, -1, 1);
+
+  const k = damp(CONFIG.steerResponse, dt);
+  state.yawRate += (yawIn * CONFIG.maxYawRate - state.yawRate) * k;
+  state.pitchRate += (pitchIn * CONFIG.maxPitchRate - state.pitchRate) * k;
+
+  // free rotation around the ship's own axes (no pitch limit -> loops)
+  ship.rotateY(state.yawRate * dt);
+  ship.rotateX(state.pitchRate * dt);
+  if (pitchIn === 0) autoLevel(dt); // never fights a loop in progress
+  ship.quaternion.normalize();
+
+  // --- speed & boost (cruise/boost speed depend on the plane) ---
+  const { cruise, boost } = plane();
+  const wantBoost = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('Space');
+  // air brake wins over boost (and uses no boost energy)
+  state.braking = keys.has('ControlLeft') || keys.has('ControlRight') || pointer.brake;
+  // empty bar: locked for CONFIG.boostLockout s (no boost, no refill), then it refills again
+  state.boostLock = Math.max(0, state.boostLock - dt);
+  const refill = state.boostLock === 0 ? CONFIG.boostRegen * dt : 0;
+  state.boosting = !state.braking && wantBoost && state.boost > 0 && state.boostLock === 0;
+  if (state.braking) {
+    state.boost = Math.min(1, state.boost + refill);
+    state.speed += (cruise * CONFIG.brakeFactor - state.speed) * damp(CONFIG.brakeDecelRate, dt);
+  } else if (state.boosting) {
+    state.boost = Math.max(0, state.boost - CONFIG.boostDrain * dt);
+    if (state.boost === 0) state.boostLock = CONFIG.boostLockout; // ran dry
+    state.speed += (boost - state.speed) * damp(CONFIG.boostAccelRate, dt);
+  } else {
+    state.boost = Math.min(1, state.boost + refill);
+    const rate = state.speed > cruise ? CONFIG.decelRate : CONFIG.accelRate;
+    state.speed += (cruise - state.speed) * damp(rate, dt);
+  }
+
+  // --- move ---
+  shipModel.rotation.z = state.yawRate * CONFIG.bankAmount;
+  forward.set(0, 0, -1).applyQuaternion(ship.quaternion);
+  prevPos.copy(ship.position);
+  ship.position.addScaledVector(forward, state.speed * dt);
+
+  // --- world border (open world): always deadly, even right after a respawn ---
+  if (state.world === 'open' &&
+      (wallDistance(ship.position) < 1.5 || ceilingDistance(ship.position) < 1.5)) {
+    crash();
+    return;
+  }
+
+  // --- collisions ---
+  state.invulnerable = Math.max(0, state.invulnerable - dt);
+  if (state.invulnerable === 0) {
+    const p = ship.position;
+    let hit = p.y < 1;
+    if (!hit) hit = (state.world === 'race' ? raceGrid : cityGrid).pointHits(p.x, p.y, p.z, 1.5, 1);
+    // ramming an NPC plane blows up both
+    if (!hit && state.world === 'open') {
+      for (const npc of npcs) {
+        if (npc.alive && npc.pos.distanceTo(p) < CONFIG.npcHitRadius + 1.5) {
+          destroyNpc(npc);
+          hit = true;
+          break;
+        }
+      }
+    }
+    if (hit) { crash(); return; }
+  }
+
+  // --- rings (race only): detect crossing of the next ring's plane between frames ---
+  if (state.world === 'race' && state.nextRing < rings.length) {
+    const r = rings[state.nextRing];
+    const d0 = tmpV.subVectors(prevPos, r.pos).dot(r.normal);
+    const d1 = tmpV.subVectors(ship.position, r.pos).dot(r.normal);
+    if (d0 < 0 && d1 >= 0) {
+      const t = d0 / (d0 - d1);
+      tmpV2.lerpVectors(prevPos, ship.position, t);
+      const passed = tmpV2.distanceTo(r.pos) <= CONFIG.ringRadius;
+      r.mesh.visible = false;
+      state.checkpoint.pos.copy(r.pos);
+      state.checkpoint.dir.copy(r.normal);
+      state.nextRing++;
+      if (passed) {
+        state.ringsHit++;
+        state.boost = Math.min(1, state.boost + CONFIG.ringBoostGain);
+        state.boostLock = 0; // a ring ends the empty-bar lockout
+        state.speed += CONFIG.ringSpeedKick;
+        state.flash = 0.25;
+        state.shake = Math.max(state.shake, 0.4);
+        beep(880 + state.ringsHit * 12, 0.25, 'triangle', 0.15);
+      } else {
+        beep(160, 0.3, 'square', 0.12);
+      }
+      if (state.nextRing >= rings.length) finish();
+    }
+  }
+}
+
+// ============================================================================
+// Rewards — gold planes (see rewards.js, CONFIG.rewardKills)
+// ============================================================================
+function grantReward(id) {
+  if (!unlock(id)) return; // already had it
+  const skin = SKINS.find((s) => s.id === id);
+  refreshSkinOptions();
+  showReward(`★ ${skin.name.toUpperCase()} UNLOCKED ★`);
+  // little fanfare
+  [[784, 0], [988, 120], [1175, 240], [1568, 380]].forEach(([f, ms]) => {
+    setTimeout(() => beep(f, ms === 380 ? 0.6 : 0.18, 'triangle', 0.16), ms);
+  });
+}
+
+// kills count per Open World flight (state.kills starts at 0 on every start)
+function checkKillRewards() {
+  for (const [base, kills] of Object.entries(CONFIG.rewardKills)) {
+    if (state.kills >= kills) grantReward(`${base}-gold`);
+  }
+}
+
+function finish() {
+  state.mode = 'finished';
+  setMessage(`${state.time.toFixed(2)} s`, `${state.ringsHit} / ${rings.length} rings &nbsp;·&nbsp; R for menu`);
+  if (state.ringsHit === rings.length) grantReward('arrow-gold');
+}
+
+// ============================================================================
+// Camera — chase cam, FOV widening, shake
+// ============================================================================
+const camBase = new THREE.Vector3();
+const lookTarget = new THREE.Vector3();
+
+
+function desiredCamPos(out) {
+  const f = speedFraction();
+  const dist = CONFIG.camDistance + (CONFIG.camDistanceAtSpeed - CONFIG.camDistance) * f;
+  // behind and slightly above the ship, in the ship's local space
+  out.set(0, CONFIG.camHeight, dist).applyQuaternion(ship.quaternion).add(ship.position);
+  return out;
+}
+
+function snapCamera() {
+  desiredCamPos(camBase);
+  camera.position.copy(camBase);
+  camera.up.set(0, 1, 0).applyQuaternion(ship.quaternion);
+  camera.lookAt(ship.position);
+}
+
+function updateCamera(dt) {
+  if (state.mode === 'ready') {
+    // menu: fixed showcase camera, the plane slowly spins in place
+    shipModel.rotation.y += dt * ((Math.PI * 2) / CONFIG.menuSpinTime);
+    camera.position.set(0, 2.4, 9.5).applyQuaternion(ship.quaternion).add(ship.position);
+    camera.up.set(0, 1, 0).applyQuaternion(ship.quaternion);
+    camera.lookAt(ship.position);
+    camera.fov = CONFIG.fovMin;
+    camera.updateProjectionMatrix();
+    return;
+  }
+
+  const f = speedFraction();
+
+  desiredCamPos(tmpV);
+  camBase.lerp(tmpV, damp(CONFIG.camFollow, dt));
+
+  // shake grows with speed, boost and impacts
+  state.shake = Math.max(0, state.shake - dt * 2);
+  const amp = Math.max(0, f - 0.35) * CONFIG.shakeAtSpeed +
+    (state.boosting ? CONFIG.shakeOnBoost : 0) + state.shake * 0.6;
+  camera.position.set(
+    camBase.x + (Math.random() - 0.5) * amp,
+    camBase.y + (Math.random() - 0.5) * amp,
+    camBase.z + (Math.random() - 0.5) * amp
+  );
+
+  lookTarget.set(0, 1, -20).applyQuaternion(ship.quaternion).add(ship.position);
+  // camera "up" = ship's up, so the view rolls with the ship through a loop instead of flipping
+  camera.up.set(0, 1, 0).applyQuaternion(ship.quaternion);
+  camera.lookAt(lookTarget);
+
+  // FOV widens with speed (+ extra kick while boosting)
+  const targetFov = CONFIG.fovMin + (CONFIG.fovMax - CONFIG.fovMin) * f + (state.boosting ? 6 : 0);
+  camera.fov += (targetFov - camera.fov) * damp(4, dt);
+  camera.updateProjectionMatrix();
+}
+
+// ============================================================================
+// Main loop
+// ============================================================================
+const clock = new THREE.Clock();
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (state.mode === 'countdown') {
+    state.countdown -= dt;
+    if (state.countdown <= 0) {
+      state.mode = 'playing';
+      setMessage('GO!');
+      beep(1200, 0.4, 'triangle', 0.2);
+      setTimeout(() => { if (state.mode === 'playing') setMessage(''); }, 700);
+    } else {
+      const n = Math.ceil(state.countdown);
+      if (messageEl.textContent !== String(n)) { setMessage(String(n)); beep(600, 0.15, 'triangle', 0.15); }
+    }
+  } else if (state.mode === 'playing') {
+    state.time += dt;
+    updateFlight(dt);
+  } else if (state.mode === 'finished') {
+    updateFlight(dt); // keep flying after the finish, timer stopped
+  }
+
+  if (state.world === 'open') updateBoostPacks(dt);
+  if (state.survival) {
+    updateHunters(dt);
+    if (state.mode === 'playing') {
+      if (state.health <= 0 && state.exploding === 0) crash(); // shot down -> game over
+      checkSurvivalLevel();
+    }
+  } else if (state.world === 'open') {
+    updateNpcs(dt);
+  }
+  updateWeapons(dt);
+  updateCamera(dt);
+  if (state.world === 'open' && (state.mode === 'playing' || state.mode === 'finished')) updateNpcSpotting(dt);
+  if (state.world === 'open' && !state.survival && state.mode !== 'ready') checkKillRewards(); // not in Survival
+  updateSpeedLines(dt);
+  updateExplosions(dt);
+  updateEffects(dt);
+  updateAudio(speedFraction());
+  updateHud();
+  drawCrosshair(dt);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+// start with the plane chosen last time (if the browser remembers it)
+{
+  let saved = null;
+  try { saved = localStorage.getItem('speed.skin'); } catch { /* storage blocked */ }
+  setSkin(Math.max(0, SKINS.findIndex((s) => s.id === saved)));
+}
+restart();
+tick();

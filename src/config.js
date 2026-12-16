@@ -1,0 +1,188 @@
+// All tuning values (speeds, FOV, boost, effects, weapons, NPCs) live here.
+
+// ============================================================================
+// CONFIG — all tuning values live here
+// ============================================================================
+export const CONFIG = {
+  // Speeds in units (meters) per second. HUD shows km/h (x3.6).
+  // Cruise/boost speed are per plane: see SKINS.
+  speedFeelMax: 340,       // speed at which FOV / speed lines / shake are at maximum (Arrow's boost)
+  accelRate: 1.6,         // how fast speed approaches cruise
+  boostAccelRate: 3.0,     // how fast speed approaches boost speed
+  decelRate: 0.8,          // how fast speed drops back after boosting
+  brakeFactor: 0.45,       // air brake (Ctrl / right mouse): target speed = cruise × this
+  brakeDecelRate: 2.5,     // how fast the air brake slows the plane down
+
+  // Boost energy (0..1)
+  boostDrain: 0.35,        // per second while boosting
+  boostRegen: 0.06,        // per second while not boosting
+  boostLockout: 3,         // s: an empty boost bar is locked (no boost, no refill) this long
+  ringBoostGain: 0.25,     // energy gained per ring
+  ringSpeedKick: 45,       // instant speed added per ring
+
+  // Steering
+  maxYawRate: 1.6,         // rad/s
+  maxPitchRate: 1.8,       // rad/s — also sets loop size (diameter ≈ 2 · speed / rate)
+  steerResponse: 6,        // how quickly steering reaches the target rate
+  autoLevel: 1.5,          // how fast the ship rolls upright when W/S are released
+  bankAmount: 0.55,        // visual roll per unit of yaw rate
+
+  // Camera / speed feel
+  fovMin: 68,
+  fovMax: 112,
+  camDistance: 11,
+  camDistanceAtSpeed: 15,
+  camHeight: 3.2,
+  camFollow: 9,            // higher = stiffer follow
+  shakeAtSpeed: 0.22,
+  shakeOnBoost: 0.18,
+
+  // Speed lines
+  lineCount: 260,
+  lineDepth: 160,
+
+  // Track
+  seed: 1337,
+  trackSegments: 38,
+  segmentLength: 250,
+  ringCount: 40,
+  ringRadius: 14,
+  pillarStep: 22,          // distance along track between pillar spawns
+  pillarMinOffset: 42,     // closest a pillar may stand to the track center line
+  pillarMaxOffset: 120,
+
+  // Open World
+  worldSize: 6000,         // square map, edge length in meters
+  worldCeiling: 450,       // height of the world border's ceiling
+  // City: straight boulevards split the map into blocks; each block holds a few districts
+  // (irregular borders) with their own street grid angle, lot size and street width.
+  boulevards: [-1500, 0, 1500], // x and z of the straight boulevards (both directions)
+  boulevardWidth: 70,
+  districtsPerBlock: [2, 4],
+  districtAngles: [0, 15, 30, 45, -20, -35, 60], // degrees, picked per district
+  lotSize: [110, 150],     // m: one lot + its street (per district)
+  streetWidth: [50, 60],   // m (per district) — never narrower than 50 m
+  buildingFill: [0.75, 1], // building size within its lot (without the street)
+  buildingChance: 0.95,
+  buildingGap: 50,         // m: at least this between any two buildings (district borders, frontage)
+  frontageDepth: [30, 50], // m: the row of buildings lined up along every boulevard / block edge
+  frontageWidth: [40, 80],
+  frontageGap: [50, 60],   // m between two frontage buildings
+  borderMargin: 20,        // m: buildings stay this far from the world border
+  // height rises toward the center: edge height at heightFalloff m and beyond
+  heightCenter: 300,
+  heightEdge: 25,
+  heightFalloff: 2900,
+  heightCurve: 2.2,        // higher = the tall center is more compact
+  heightJitter: [0.55, 1.25], // each building × this
+  buildingMinHeight: 12,
+  buildingMaxHeight: 340,  // (Stingray NPCs fly at 380+ m, the ceiling is at 450 m)
+  timesSquare: [120, 300], // m: open square (x × z) where the center boulevards cross
+  timesSquareTowers: 0.85, // buildings around the square: at least this × the max height
+  timesSquareReach: 150,   // m: "around the square"
+  billboardRange: 450,     // m from the center: building faces toward it get glowing billboards
+  bridgeChance: 0.3,       // per pair of tall neighbours, at the center (less toward the edge)
+  bridgeMinHeight: 60,     // both buildings at least this tall
+  bridgeWidth: 9,
+  bridgeThickness: 6,
+  spawnHeight: 120,
+  borderWarnDistance: 50,  // "WORLD BORDER" text + ceiling glow start this close (walls and ceiling)
+  borderGlowDistance: 200, // walls start glowing brighter this far away (visual heads-up at speed)
+
+  // Explosion
+  explosionTime: 1.0,      // seconds until respawn
+  explosionParticles: 160,
+
+  // Weapons (fire: F). NPC health is npcHealth.
+  gunConverge: 300,        // m ahead: guns aim here, the crosshair is drawn here
+  // Aim assist (guns + laser, not rockets): a target inside this zone around the crosshair and
+  // within reach pulls the crosshair (and the shots) onto it. The plane's direction never changes.
+  aimAssistWidth: 0.2,     // zone size as a fraction of the screen width ...
+  aimAssistHeight: 0.2,    // ... and height
+  aimAssistGunRange: 800,  // m (bullets fly ~900 m); the laser uses laserRange
+  aimAssistSnap: 20,       // how fast the crosshair slides onto a target / back to the middle (~0.15 s)
+  bulletSpeed: 900,        // m/s, on top of the plane's own speed
+  bulletLife: 0.9,         // s  (≈ 900 m range)
+  bulletDamage: 8,
+  gunInterval: 1 / 12,     // Arrow: 12 shots/s
+  twinInterval: 1 / 10,    // Twin: each gun 10 shots/s
+  rocketSpeed: 450,        // m/s (+ half the plane's speed at launch)
+  rocketTurnRate: 3.0,     // rad/s while homing
+  rocketLife: 4,
+  rocketCooldown: 1.2,
+  rocketDamage: 100,
+  lockRange: 700,
+  lockTime: 1.5,
+  lockConeDeg: 5,          // target must stay this close to the aim direction to lock
+  laserRange: 450,
+  laserDps: 90,
+  laserBeamRadius: 3,      // m of extra hit width around the beam (on top of npcHitRadius) ≈ the visible glow
+  laserHeatTime: 3,        // s of firing until overheated
+  laserCoolTime: 2,        // s from full heat back to zero
+
+  // NPC planes (open world, harmless)
+  npcHealth: 100,
+  npcSpeedFactor: 0.75,    // × their plane's cruise speed
+  npcRespawn: 5,
+  npcHitRadius: 5,
+  npcMarkTime: 3,          // s an NPC stays marked (red square) after it comes into view
+  npcSpotRange: 1500,      // m, farther NPCs don't count as "in view" (fog ends here)
+  npcUnseenReset: 2,       // s out of view before an NPC gets marked again on its next appearance
+
+  // Rewards: gold planes (look + weapon colors only, same stats). Gold Arrow: finish a race with every ring.
+  rewardKills: { twin: 10, stingray: 15, halo: 20 }, // kills in ONE Open World flight -> that gold plane
+
+  // Survival (S): the NPC planes hunt you; survive as long as possible
+  survivalHealth: 100,
+  healthPackInset: 300,    // m: health packs sit in the 4 corners, this far in from both walls ...
+  healthPackHeight: 17,    // ... and this high above the ground (ring bottom ~4 m above it)
+  healthPackScale: 3,      // size of the ring (3 = 24 m wide), plus and glow
+  healthPackHitbox: 48,    // m: edge of the invisible pickup cube
+  // Boost packs (Open World + Survival): blue ring with a flame, fill the boost bar.
+  // Same size, height and pickup cube as the health packs; they sit in the narrow streets.
+  boostPackCount: 8,
+  boostPackRadius: 1700,   // m from the map center, spread evenly around it
+  boostPackRespawn: 30,    // s until a used pack comes back
+  boostPackMarkRange: 1500, // m: blue marker on screen within this distance
+  boostPackClear: 25,      // m: buildings beside a boost pack are narrowed to keep this distance
+  healthPackRespawn: 60,   // s until a used pack comes back
+  healthPackClear: 200,    // m: no buildings within this square around a pack
+  survivalSpeedStep: 0.1,  // hunters get this much faster every minute (+10 %)
+  survivalSpawnMin: 1500,  // m: hunters (re)spawn at least this far from you
+  playerHitRadius: 3,      // m: how close an enemy shot must pass to hit you
+  hunterSpeedFactor: 0.99, // start speed: × their plane's cruise (then +survivalSpeedStep per minute)
+  hunterTurnRate: 0.9,     // rad/s (you: 1.6) - you can out-turn them
+  hunterBreakOff: 120,     // m: closer than this a hunter breaks off its attack run (instead of ramming you) ...
+  hunterBreakOffTime: 2.5, // ... for this many seconds, then comes around again
+  hunterAvoidTurnRate: 2.2,// rad/s when pulling up from a building / the ground / the border
+  hunterLookAhead: 2,      // s: how far ahead hunters check for obstacles
+  hunterClearance: 25,     // m they try to keep above buildings / the ground
+  hunterGunRange: 600,
+  hunterGunCone: 6,        // deg: they only fire when you're this close to their nose
+  hunterGunInterval: 1 / 8,
+  hunterGunDamage: 4,
+  hunterGunSpread: 1.2,    // deg of random spread
+  hunterBulletSpeed: 700,
+  hunterBurst: 1.2,        // s of firing ...
+  hunterBurstPause: 1.5,   // ... then a pause
+  hunterRocketRange: 900,
+  hunterRocketCone: 15,
+  hunterRocketInterval: 6,
+  hunterRocketBoostFactor: 1.1, // rocket speed = your plane's boost speed × this: boosting alone can't escape
+  hunterRocketTurnRate: 1.2,
+  hunterRocketLife: 5,
+  hunterRocketDamage: 25,
+  hunterLaserRange: 300,
+  hunterLaserCone: 4,
+  hunterLaserDps: 20,
+  hunterLaserOn: 2,        // s laser cycle: on ...
+  hunterLaserOff: 2,       // ... off
+  edgeArrowRange: 800,     // m: off-screen hunters closer than this get a red arrow at the screen edge
+
+  // Misc
+  countdown: 3,
+  menuSpinTime: 12,        // seconds per full turn of the plane in the menu
+  crashInvulnerable: 1.5,
+  fogNear: 150,
+  fogFar: 1500,
+};

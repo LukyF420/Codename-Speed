@@ -1,0 +1,198 @@
+# Speed — Project Rules
+
+A browser flying game whose single most important goal is: **it must FEEL fast.**
+
+## Workflow rules (mandatory)
+
+1. **Proposal first, always.** Before ANY change — creating, editing, deleting or moving files,
+   downloading/installing anything, or running a command that modifies state — Claude lists
+   exactly what will change and why, then stops and waits.
+2. **Only an explicit "Go!" from the user authorizes execution.** A Go! covers only the proposal
+   it answers. Anything extra, different, or discovered along the way needs a new proposal.
+3. **Stop on surprises.** If something unexpected comes up during execution, stop and report it
+   instead of improvising.
+4. **Read freely.** Reading files and investigating (read-only) is allowed without asking.
+5. **No mistakes.** Re-read the relevant code before editing, keep changes small and focused,
+   verify the result (syntax + run in the browser where possible), and report honestly what was
+   tested and what was not.
+
+## Design rules
+
+6. **Speed feel is the core metric.** Every feature is judged by whether it makes the game feel
+   faster or more exciting at speed. Target a stable 60 FPS — a stutter kills the speed feel.
+7. Keep it simple and readable. All tuning values (speeds, FOV, boost, effects, weapons, NPCs)
+   live in the `CONFIG` block in `src/config.js`.
+
+## Tech
+
+8. Plain JavaScript (ES modules) + Three.js r170, vendored at `lib/three.module.js`.
+   No build tools, no npm, no new dependencies without a proposal.
+9. Run it:
+   ```
+   python -m http.server 8000
+   ```
+   in this folder, then open http://localhost:8000 (opening index.html directly via file:// does
+   not work because of ES modules).
+10. Repository: https://github.com/LukyF420/Codename-Speed (private), branch `main`. Commit and push
+    only when the user asks, and only after a Go!.
+
+## Structure
+
+```
+index.html          page, HUD overlay, import map
+src/config.js       CONFIG — all tuning values
+src/core.js         renderer, scene, camera, lights, map groups, shared helpers (clamp, ...),
+                    obstacles (turned boxes) + ObstacleGrid (fast point / ray checks)
+src/dom.js          references to the HTML elements
+src/state.js        shared game state, held keys, mouse fire, forward vector, hit marker
+src/audio.js        wind noise, beeps, laser hum
+src/world.js        ground, race track (pillars + rings), open world city + border
+src/rewards.js      unlocked gold planes (saved in localStorage)
+src/planes.js       player ship + plane skins incl. gold versions (SKINS, setSkin, stepSkin)
+src/effects.js      speed lines, explosions, per-frame visual effects
+src/npcs.js         NPC planes: paths, movement, view markers, damage
+src/survival.js     Survival: hunter AI + obstacle avoidance, hunter weapons, player health, levels,
+                    health packs + boost packs
+src/weapons.js      machine guns, rockets + lock-on, laser
+src/hud.js          HUD text, plane dropdown, crosshairs, NPC markers, Survival HUD + edge arrows
+src/main.js         entry point: input, game flow, flight physics, camera, main loop
+lib/three.module.js Three.js r170 (do not edit)
+```
+
+Imports only go "downward" in that list (no circular imports); nothing imports `main.js`.
+
+## Game modes
+
+- **Race** (Enter): fly through 40 rings along a canyon track against the clock. A crash respawns
+  you at the last ring.
+- **Open World** (O): free flight over a 6 × 6 km city. A glowing world border (4 walls + a ceiling
+  at 450 m) surrounds the map; touching it is deadly. A crash respawns you above Times Square.
+  The "WORLD BORDER" warning and the ceiling glow start 50 m away (`borderWarnDistance`); the walls
+  already start glowing brighter from 200 m (`borderGlowDistance`).
+- **The city** (world.js, all values in the City block of `CONFIG`):
+  - 4 straight 70 m boulevards (x and z = -1500 / 0 / 1500) split the map into 16 blocks. A row of
+    buildings lined up with the boulevard runs along every block edge (frontage).
+  - Inside, each block has 2–4 districts (irregular borders: nearest seed point), each with its own
+    street grid angle (0, ±15–60°), lot size (110–150 m) and street width (50–60 m). ~1950 buildings.
+    No two buildings are closer than 50 m (`buildingGap`, like the narrow streets of the first map).
+    A building that doesn't fit is tried smaller before it is dropped.
+  - Heights rise toward the center (~25 m at the edge, up to 340 m). Times Square: an open
+    120 × 300 m square where the center boulevards cross (you start above it), ringed by the
+    tallest towers; faces toward the center within 450 m carry glowing abstract billboards.
+  - Sky bridges (~50) join tall neighbours across their street, more toward the center; you can
+    fly under them, touching one is a crash.
+  - Every obstacle is a box turned around the vertical axis (bridges also have a bottom height);
+    all collision / line-of-sight / laser / NPC path checks go through `ObstacleGrid` (core.js).
+- **Survival** (S): Open World map, the 8 NPC planes hunt you; survive as long as possible.
+  See the Survival section.
+- Every crash (pillar, building, ground, border) makes the ship explode, then it respawns after
+  about 1 s with a short blinking safe period (not in Survival: there a crash ends the run).
+
+## Flight
+
+- Free rotation around the ship's own axes: pitch is unlimited, so loops are possible
+  (intentional — do not add a pitch clamp back). The camera's "up" follows the ship.
+- Auto-level: only while W/S are released, the ship rolls itself upright — also when upside down
+  (half loop + release = turn back). Strength: `CONFIG.autoLevel`.
+- Loop size depends on speed and `CONFIG.maxPitchRate` (diameter ≈ 2 · speed / rate).
+- Boost lockout: when the boost bar runs empty it is locked for `boostLockout` (3 s): no boost, no
+  refill, bar blinks dark red. Then it refills (holding boost gives only a split-second burst and
+  locks again). Hitting a race ring adds energy and ends the lockout; so does a boost pack.
+- Boost packs (Open World + Survival): 8 blue spinning rings with a flame, same size, height (17 m)
+  and 48 m pickup cube as the health packs. They sit in a district street between two facing
+  buildings, spread evenly ~1.7 km around the center (`boostPackSpots` in world.js); the buildings
+  beside a pack are narrowed so every wall stays 25 m away (`boostPackClear`).
+  Pickup fills the boost bar, ends the lockout, blue glow on the bar; not used at a full bar.
+  Back after 30 s. Blue square + "BOOST" distance on screen within 1500 m, no edge arrows.
+  Values: `boostPack*` in `CONFIG`.
+- Air brake (Ctrl or right mouse button, held): slows to `brakeFactor` (45 %) of the plane's cruise
+  speed — below every NPC's speed, so you can sit behind a target. Brake wins over boost (no boost
+  energy used). The right mouse button exists because browsers never let a page block Ctrl+W
+  (close tab) — WASD players should brake with the mouse. Ctrl+A / S / D are blocked.
+
+## Planes (skins)
+
+- Chosen in the menu (dropdown or A / D); the preview plane spins slowly; choice is saved in
+  localStorage (`speed.skin`).
+- Defined in `SKINS` in `src/planes.js` (look, speeds, weapon, muzzles, crosshair color).
+  Steering is the same for all; speeds differ:
+
+  | Plane    | Look                                   | Cruise    | Boost      | Weapon |
+  |----------|----------------------------------------|-----------|------------|--------|
+  | Arrow    | original                               | 540 km/h  | 1224 km/h  | machine gun (nose) |
+  | Twin     | 2 fuselages, 2 cockpits, 2 engines     | 450 km/h  | 1368 km/h  | double machine gun (both noses) |
+  | Stingray | delta flying wing, 3 engines           | 648 km/h  | 1044 km/h  | heat-seeking rockets |
+  | Halo     | ring wing, 3 engines                   | 630 km/h  | 1404 km/h  | laser (450 m, overheats) |
+
+## Weapons (hold F or left mouse button)
+
+- Guns aim at a point `CONFIG.gunConverge` (300 m) ahead; the crosshair is drawn there.
+- Aim assist (guns + laser, not rockets): a target inside the assist zone (20 % × 20 % of the
+  screen around the crosshair, faint corner brackets), within reach (guns 800 m, laser 450 m) and
+  not behind a building pulls the crosshair onto it (~0.15 s slide); guns lead moving targets, the
+  laser beam bends from the nose toward it. The plane's direction never changes. No target in the
+  zone = the crosshair slides back to the middle. Values: `aimAssist*` in `CONFIG`.
+- Rockets: lock = NPC within 700 m inside a 5° cone for 1.5 s (cone doubles once locked).
+  Locked rockets home in; unlocked ones fly straight.
+- Laser: instant hit, 450 m range, 90 dmg/s, overheats after 3 s, ~2 s cool-down. The beam has
+  3 m of hit width (`laserBeamRadius`, about the visible glow) on top of the NPC hit radius. Drawn as a
+  white core, a violet glow and a wide soft haze, with a flickering flash at the nose.
+- Left click only fires in flight; in the menu the mouse stays free for the dropdown.
+- Every plane has its own crosshair (`drawCrosshair`). Hit marker on hits, red on kills.
+- All weapon numbers are in the Weapons block of `CONFIG`.
+
+## Rewards — gold planes
+
+- Every plane has a gold version: same shape, stats, weapon and crosshair color — only the look
+  (gold body, black chrome accents, amber glass, own reflection map) and the weapon effect colors
+  (gold tracers / rocket + flame / molten gold laser) differ.
+- Gold Arrow: finish a race with all 40 rings. Gold Twin / Stingray / Halo: 10 / 15 / 20 kills in
+  ONE Open World flight (`CONFIG.rewardKills`); any plane can earn any reward.
+- Unlocks are saved in localStorage (`speed.unlocks`). Locked gold planes are greyed out in the
+  dropdown with their requirement; A / D skip them. An unlock shows a gold banner + fanfare.
+
+## NPC planes (Open World)
+
+- 2 of each type, harmless, at 75 % of their plane's cruise speed, 100 health, respawn after 5 s.
+- Paths: Arrow along the boulevards at 35 m; Twin following the rooftops (~30 m above);
+  Stingray figure eights at ~380–415 m; Halo circles around the whole map (r 2.7 / 2.55 km).
+- Paths are pre-sampled and lifted clear of buildings by `fitAltitude`. Ramming an NPC blows up both.
+- Kills are counted in the top left.
+- View markers: when an NPC comes into view (on screen, within 1500 m, not behind a building) it
+  gets a red square with its distance for 3 s. It is marked again only after it was out of view
+  for 2 s (or respawned). Values: `npcMarkTime`, `npcSpotRange`, `npcUnseenReset`.
+
+## Survival (S)
+
+- 100 HP (red bar above the boost bar). No healing over time: only health packs. Hits flash the
+  screen edges red.
+- Health packs: one in each corner, 300 m in from both walls, centre 17 m above the ground, on a pad
+  kept free of buildings (200 m).
+  Spinning green ring (24 m wide, `healthPackScale` 3) with a plus; pickup = flying into an
+  invisible 48 m cube around it. Heals to
+  full (green flash, "+HEALTH"), comes back after 60 s, isn't used up at full health. Shown with a
+  green square + distance on screen, green edge arrow off screen (any distance). Any crash (building, ground, border, ramming a hunter) or 0 HP = game over:
+  "SURVIVED m:ss · kills · best". Best time saved in localStorage (`speed.survivalBest`), shown in
+  the menu.
+- Hunters spawn ≥ 1.5 km away near the map edge (also after being shot down, 5 s later). They chase
+  with a lead, turn slower than you, look 2 s ahead and pull up for buildings / ground / border,
+  break off attack runs closer than 120 m (instead of ramming). A hunter that still flies into
+  something explodes and counts as your kill.
+- Hunter weapons by type (weaker than yours, only fired inside a narrow cone with a clear line):
+  Arrow / Twin gun bursts, Stingray homing rockets (110 % of YOUR plane's boost speed, so only sharp maneuvers
+  shake them, not boosting; "MISSILE" warning; hits are checked along the rocket's path each
+  frame, relative to the player, so a fast rocket can't skip through the plane),
+  Halo red laser in on/off cycles.
+- Speed: start at `hunterSpeedFactor` (99 %) of their plane's cruise, +10 % every minute
+  ("HUNTERS FASTER · LEVEL n" banner), no cap.
+- Off-screen hunters within 800 m get red arrows at the screen edge (incoming rockets: orange).
+- Survival kills do NOT count toward the gold rewards.
+- All numbers: Survival block in `CONFIG`.
+
+## Controls
+
+On the start screen: Enter = Race, O = Open World, S = Survival, A / D = switch plane. R returns to the start
+screen from anywhere.
+WASD / arrow keys to steer, Shift or Space to boost, Ctrl or right mouse button to brake,
+F or left mouse button to fire.
+W / Arrow Up = nose down, S / Arrow Down = nose up (inverted, flight-sim style — intentional).

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Speed</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+    canvas { display: block; }
+    #hud {
+      position: fixed; inset: 0; pointer-events: none;
+      font-family: "Segoe UI", system-ui, sans-serif; color: #fff;
+      text-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
+    }
+    #speed {
+      position: absolute; right: 32px; bottom: 28px; text-align: right;
+      font-size: 64px; font-weight: 800; font-style: italic; line-height: 1;
+    }
+    #speed small { display: block; font-size: 16px; font-weight: 600; opacity: 0.8; }
+    #boostbar {
+      position: absolute; right: 32px; bottom: 110px; width: 220px; height: 10px;
+      background: rgba(255, 255, 255, 0.15); border-radius: 5px; overflow: hidden;
+    }
+    #healthbar {
+      display: none; position: absolute; right: 32px; bottom: 128px; width: 220px; height: 10px;
+      background: rgba(255, 255, 255, 0.15); border-radius: 5px; overflow: hidden;
+    }
+    #healthfill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2a4a, #ff6b6b); }
+    #survival { display: none; position: absolute; left: 32px; top: 58px; font-size: 22px; font-weight: 700; line-height: 1.5; }
+    #missile {
+      display: none; position: absolute; left: 0; right: 0; top: 25%; text-align: center;
+      font-size: 30px; font-weight: 800; letter-spacing: 8px; color: #ff3355;
+      animation: blink 0.3s steps(2, start) infinite;
+    }
+    #heal {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0;
+      background: radial-gradient(ellipse at center, rgba(40, 255, 110, 0) 50%, rgba(40, 255, 110, 0.55) 100%);
+    }
+    #healtext {
+      position: absolute; left: 0; right: 0; top: 30%; text-align: center; opacity: 0;
+      font-size: 34px; font-weight: 800; letter-spacing: 6px; color: #3dff6e;
+      text-shadow: 0 0 12px rgba(40, 255, 110, 0.8);
+    }
+    #healtext.show { animation: reward 1.8s ease-out forwards; }
+    #hurt {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0;
+      background: radial-gradient(ellipse at center, rgba(255, 0, 40, 0) 55%, rgba(255, 0, 40, 0.65) 100%);
+    }
+    #brake {
+      display: none; position: absolute; right: 32px; bottom: 146px;
+      font-size: 16px; font-weight: 800; letter-spacing: 4px; color: #ff9a3a;
+    }
+    #boostfill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff7a18, #ffd200); }
+    #boostbar.locked { background: rgba(150, 10, 30, 0.75); animation: blink 0.5s steps(2, start) infinite; }
+    #stats { position: absolute; left: 32px; top: 24px; font-size: 22px; font-weight: 700; line-height: 1.5; }
+    #message {
+      position: absolute; left: 0; right: 0; top: 38%; text-align: center;
+      font-size: 56px; font-weight: 800; font-style: italic;
+    }
+    #message small { display: block; font-size: 18px; font-weight: 500; font-style: normal; margin-top: 12px; opacity: 0.85; }
+    #warning {
+      display: none; position: absolute; left: 0; right: 0; top: 18%; text-align: center;
+      font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #ff2a6d;
+      animation: blink 0.4s steps(2, start) infinite;
+    }
+    @keyframes blink { to { visibility: hidden; } }
+    #menu { position: absolute; inset: 0; text-align: center; }
+    #title {
+      position: absolute; left: 0; right: 0; top: 8%;
+      font-size: 72px; font-weight: 800; font-style: italic; letter-spacing: 10px;
+    }
+    #skinpick {
+      position: absolute; left: 0; right: 0; top: 68%;
+      display: flex; justify-content: center; align-items: center; gap: 14px;
+      font-size: 16px; font-weight: 700; letter-spacing: 3px;
+    }
+    #skin {
+      pointer-events: auto; cursor: pointer; min-width: 200px; padding: 6px 14px;
+      font: 600 20px "Segoe UI", system-ui, sans-serif; color: #fff;
+      background: rgba(10, 16, 40, 0.75); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px;
+    }
+    #skin option { background: #0b1026; }
+    #skinstats { position: absolute; left: 0; right: 0; top: 74%; font-size: 17px; font-weight: 600; letter-spacing: 1px; white-space: pre; }
+    #menuhelp { position: absolute; left: 0; right: 0; top: 80%; font-size: 18px; line-height: 1.8; opacity: 0.9; }
+    #xhair { position: fixed; inset: 0; pointer-events: none; }
+    #kills { display: none; position: absolute; left: 32px; top: 24px; font-size: 22px; font-weight: 700; }
+    #weapon { display: none; position: absolute; left: 32px; bottom: 28px; font-size: 18px; font-weight: 800; letter-spacing: 2px; }
+    #menuhelp b { color: #ffd200; }
+    #flash { position: fixed; inset: 0; pointer-events: none; background: #fff; opacity: 0; }
+    #reward {
+      position: absolute; left: 0; right: 0; top: 11%; text-align: center; opacity: 0;
+      font-size: 38px; font-weight: 800; font-style: italic; letter-spacing: 6px;
+      color: #ffd54a; text-shadow: 0 0 10px #ffb300, 0 0 28px rgba(255, 150, 0, 0.8), 0 2px 0 #7a4a00;
+    }
+    #reward.show { animation: reward 4s ease-out forwards; }
+    @keyframes reward {
+      0% { opacity: 0; transform: scale(1.6); }
+      10% { opacity: 1; transform: scale(1); }
+      80% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1); }
+    }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="xhair"></canvas>
+  <div id="hud">
+    <div id="kills">KILLS <span id="killsval">0</span></div>
+    <div id="weapon"></div>
+    <div id="stats">
+      <div>RINGS <span id="rings">0 / 0</span></div>
+      <div>TIME <span id="time">0.00</span></div>
+    </div>
+    <div id="boostbar"><div id="boostfill"></div></div>
+    <div id="healthbar"><div id="healthfill"></div></div>
+    <div id="brake">AIR BRAKE</div>
+    <div id="survival">
+      <div>TIME <span id="survtime">0:00</span></div>
+      <div>LEVEL <span id="survlevel">1</span></div>
+    </div>
+    <div id="missile">MISSILE</div>
+    <div id="healtext">+HEALTH</div>
+    <div id="speed"><span id="speedval">0</span><small>KM/H</small></div>
+    <div id="message"></div>
+    <div id="warning">WORLD BORDER</div>
+    <div id="reward"></div>
+    <div id="menu">
+      <div id="title">SPEED</div>
+      <div id="skinpick">
+        <label for="skin">PLANE</label>
+        <select id="skin"></select>
+      </div>
+      <div id="skinstats"></div>
+      <div id="menuhelp">
+        <b>Enter</b> Race &nbsp;·&nbsp; <b>O</b> Open World &nbsp;·&nbsp; <b>S</b> Survival<span id="survbest"></span><br>
+        A / D switch plane &nbsp;·&nbsp; WASD / Arrows steer &nbsp;·&nbsp; Shift / Space boost<br>
+        Ctrl / Right click brake &nbsp;·&nbsp; F / Left click fire &nbsp;·&nbsp; R menu
+      </div>
+    </div>
+  </div>
+  <div id="flash"></div>
+  <div id="hurt"></div>
+  <div id="heal"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

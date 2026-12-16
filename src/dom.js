@@ -1,0 +1,42 @@
+// References to the HTML elements (HUD, menu, crosshair canvas).
+
+// ============================================================================
+// HUD
+// ============================================================================
+const $ = (id) => document.getElementById(id);
+export const speedEl = $('speedval');
+export const ringsEl = $('rings');
+export const timeEl = $('time');
+export const boostEl = $('boostfill');
+export const boostBarEl = $('boostbar');
+export const messageEl = $('message');
+export const flashEl = $('flash');
+export const statsEl = $('stats');
+export const warningEl = $('warning');
+export const menuEl = $('menu');
+export const skinSelect = $('skin');
+export const skinStatsEl = $('skinstats');
+export const killsEl = $('kills');
+export const killsValEl = $('killsval');
+export const weaponEl = $('weapon');
+export const rewardEl = $('reward');
+export const brakeEl = $('brake');
+export const survivalEl = $('survival');
+export const survTimeEl = $('survtime');
+export const survLevelEl = $('survlevel');
+export const healthBarEl = $('healthbar');
+export const healthFillEl = $('healthfill');
+export const missileEl = $('missile');
+export const hurtEl = $('hurt');
+export const healEl = $('heal');
+export const healTextEl = $('healtext');
+export const survBestEl = $('survbest');
+export const xhair = $('xhair');
+export const xctx = xhair.getContext('2d');
+
+function resizeCrosshair() {
+  xhair.width = window.innerWidth;
+  xhair.height = window.innerHeight;
+}
+resizeCrosshair();
+window.addEventListener('resize', resizeCrosshair);
