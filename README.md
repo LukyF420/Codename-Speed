@@ -1,0 +1,64 @@
+# Codename: Speed
+
+A browser flying game with one goal: **it has to feel fast.**
+Plain JavaScript + Three.js, no build tools, no install.
+
+## Run it
+
+    python -m http.server 8000
+
+Then open http://localhost:8000 (opening index.html directly does not work, because
+of ES modules).
+
+## Game modes
+
+| Key | Mode | Goal |
+|-----|------|------|
+| Enter | **Race** | Fly through 40 rings along a canyon track against the clock. |
+| O | **Open World** | Free flight over a 6 × 6 km city. Hunt the NPC planes. |
+| S | **Survival** | The 8 NPC planes hunt you. They get 10 % faster every minute. Survive as long as you can. |
+
+## Controls
+
+| Action | Keys |
+|--------|------|
+| Steer | WASD / arrow keys (W = nose down, flight-sim style) |
+| Boost | Shift or Space |
+| Air brake | Ctrl or right mouse button |
+| Fire | F or left mouse button |
+| Switch plane (menu) | A / D |
+| Back to menu | R |
+
+## Planes
+
+| Plane | Cruise | Boost | Weapon |
+|-------|--------|-------|--------|
+| Arrow | 540 km/h | 1224 km/h | machine gun |
+| Twin | 450 km/h | 1368 km/h | double machine gun |
+| Stingray | 648 km/h | 1044 km/h | heat-seeking rockets (lock-on) |
+| Halo | 630 km/h | 1404 km/h | laser (450 m, overheats) |
+
+Every plane has a **gold version** to unlock: finish a race with all 40 rings (Gold
+Arrow), or get 10 / 15 / 20 kills in one Open World flight (Gold Twin / Stingray / Halo).
+
+## Features
+
+- **Speed feel:** FOV kick, speed lines, camera shake, wind sound, close objects rushing past.
+- **Free flight:** loops, auto-level when you let go, boost with a 3 s lockout when the
+  bar runs empty, air brake for lining up shots.
+- **Weapons:** aim assist for guns and laser (the crosshair slides onto targets, your plane
+  keeps its course), lock-on rockets.
+- **The city:** districts with streets at different angles, buildings rising toward a
+  "Times Square" centre with glowing billboards, sky bridges you can fly under, and a
+  deadly glowing world border.
+- **Pickups:** 8 boost packs (blue, in narrow streets) in Open World and Survival;
+  4 health packs (green, in the corners) in Survival.
+- **Survival:** hunters dodge buildings, fire guns, homing rockets (faster than your boost,
+  so you have to out-turn them) and lasers. Off-screen threats are shown with edge arrows.
+  Best time is saved.
+
+## Tech
+
+- Three.js r170, bundled in `lib/` (no npm).
+- Plain ES modules in `src/`, all tuning values in `src/config.js`.
+- Project rules and full details for development: [CLAUDE.md](CLAUDE.md).
