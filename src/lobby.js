@@ -1,12 +1,15 @@
-// Multiplayer lobby: create / join, player list, NPC settings (host), invite link.
+// Multiplayer lobby: create / join, player list, NPC settings (host), invite link, and
+// start / end of a flight (the planes themselves: players.js).
 // The host owns the list and the settings and sends them to everyone after each change.
 import { CONFIG } from './config.js';
 import { state } from './state.js';
 import { SKINS, plane } from './planes.js';
 import { cleanName, playerName, showScreen, onScreen } from './menu.js';
-import { startHost, startGuest, sendToHost, sendToGuest, acceptGuest, dismissGuest, leave } from './net.js';
+import { startHost, startGuest, sendToHost, sendToGuest, sendFastToHost, sendFastToGuest, acceptGuest, dismissGuest, leave } from './net.js';
+import { PLAYER_COLORS, others, setOthers, receiveState, stampState, isState, packSelf } from './players.js';
 import { netStatusEls, createBtn, joinBtn, leaveBtn, copyBtn, inviteBox, inviteInput, inviteNoteEl,
-  playerListEl, playerCountEl, npcCountSelect, npcLevelSelect, npcNoteEl, startNoteEl } from './dom.js';
+  playerListEl, playerCountEl, npcCountSelect, npcLevelSelect, npcNoteEl, startNoteEl,
+  startBtn, flightListEl, noticeEl } from './dom.js';
 
 const HOST_ID = 0;
 const REASONS = {
@@ -23,10 +26,16 @@ const REASONS = {
 export const lobby = {
   role: null,                    // null | host | guest
   me: HOST_ID,                   // own player id
-  players: [],                   // { id, name, skin }, host first
+  players: [],                   // { id, name, skin, slot, flying }, host first. slot 0-7: color + start place
+  flight: false,                 // a flight is running (single players may still sit in the lobby)
   npcs: { count: 0, level: 'normal' },
 };
 let sentSkin = null; // plane the others know about
+
+// starting / stopping the game itself is main.js's job: it sets these two
+let game = { start() {}, stop() {} };
+export const connectGame = (functions) => { game = functions; };
+export const mySlot = () => lobby.players.find((p) => p.id === lobby.me)?.slot ?? 0;
 
 // ============================================================================
 // Invite link: <page>#join=<lobby id>
@@ -67,8 +76,10 @@ function render() {
     const row = document.createElement('li');
     const name = document.createElement('b');
     name.textContent = p.name; // (textContent: names come from other people)
+    name.style.color = PLAYER_COLORS[p.slot];
     const info = document.createElement('span');
-    info.textContent = [SKINS.find((s) => s.id === p.skin).name, p.id === HOST_ID && 'host', p.id === lobby.me && 'you']
+    info.textContent = [SKINS.find((s) => s.id === p.skin).name, p.id === HOST_ID && 'host', p.id === lobby.me && 'you',
+      lobby.flight && p.flying && 'flying']
       .filter(Boolean).join(' · ');
     row.append(name, info);
     return row;
@@ -79,7 +90,12 @@ function render() {
   npcCountSelect.value = lobby.npcs.count;
   npcLevelSelect.value = lobby.npcs.level;
   npcNoteEl.textContent = host ? '' : 'set by the host';
-  startNoteEl.textContent = host ? 'Dogfight is coming in the next update.' : 'The host starts the match. Dogfight is coming in the next update.';
+  startBtn.textContent = lobby.flight ? 'Join flight (Enter)' : 'Start (Enter)';
+  startBtn.disabled = !host && !lobby.flight;
+  startNoteEl.textContent = lobby.flight ? 'A flight is running.'
+    : host ? 'Fly together over the city. (Dogfight is coming later: no weapons, no NPC planes yet.)'
+      : 'The host starts the flight.';
+  setOthers(lobby.players.filter((p) => p.id !== lobby.me));
 }
 
 function enterLobby(role) {
@@ -92,8 +108,11 @@ function enterLobby(role) {
 
 // back to a menu screen, with the reason
 function exitLobby(screen, reason = '') {
+  if (state.multi) game.stop();
   lobby.role = null;
   lobby.players = [];
+  lobby.flight = false;
+  setOthers([]);
   setBusy(false);
   showScreen(screen);
   setStatus(reason);
@@ -109,11 +128,13 @@ const validNpcs = (n) => ({
   level: CONFIG.lobbyNpcLevels.includes(n?.level) ? n.level : 'normal',
 });
 
+const validSlot = (n) => (Number.isInteger(n) && n >= 0 && n < CONFIG.lobbyMaxPlayers ? n : 0);
+
 // host -> everyone
 function broadcast() {
   render();
   for (const p of lobby.players) {
-    if (p.id !== HOST_ID) sendToGuest(p.id, { t: 'lobby', you: p.id, players: lobby.players, npcs: lobby.npcs });
+    if (p.id !== HOST_ID) sendToGuest(p.id, { t: 'lobby', you: p.id, players: lobby.players, npcs: lobby.npcs, flight: lobby.flight });
   }
 }
 
@@ -124,7 +145,9 @@ function hostMessage(id, msg) {
     else if (lobby.players.length >= CONFIG.lobbyMaxPlayers) dismissGuest(id, { t: 'bye', reason: 'full' });
     else {
       acceptGuest(id);
-      lobby.players.push({ id, name: validName(msg.name), skin: validSkin(msg.skin) });
+      let slot = 0; // first free place
+      while (lobby.players.some((p) => p.slot === slot)) slot++;
+      lobby.players.push({ id, name: validName(msg.name), skin: validSkin(msg.skin), slot, flying: false });
       broadcast();
     }
   } else if (msg.t === 'bye') {
@@ -132,6 +155,20 @@ function hostMessage(id, msg) {
   } else if (msg.t === 'skin' && player) {
     player.skin = validSkin(msg.skin);
     broadcast();
+  } else if (msg.t === 'fly' && player) { // joins the running flight / back to the lobby
+    player.flying = lobby.flight && msg.on === true;
+    broadcast();
+  }
+}
+
+// a plane's state from a guest: show it and pass it on to everyone else who is flying.
+// (Driven by the messages, not by frames, so it goes on while the host's tab is hidden.)
+function hostFast(id, buffer) {
+  if (!lobby.flight || !isState(buffer) || !lobby.players.some((p) => p.id === id && p.flying)) return;
+  stampState(buffer, id);
+  receiveState(buffer);
+  for (const p of lobby.players) {
+    if (p.flying && p.id !== id && p.id !== HOST_ID) sendFastToGuest(p.id, buffer);
   }
 }
 
@@ -142,11 +179,70 @@ function guestMessage(msg) {
   } else if (msg.t === 'lobby' && Array.isArray(msg.players)) {
     lobby.me = msg.you;
     lobby.players = msg.players.slice(0, CONFIG.lobbyMaxPlayers)
-      .map((p) => ({ id: p?.id, name: validName(p?.name), skin: validSkin(p?.skin) }));
+      .map((p) => ({ id: p?.id, name: validName(p?.name), skin: validSkin(p?.skin), slot: validSlot(p?.slot), flying: p?.flying === true }));
     lobby.npcs = validNpcs(msg.npcs);
-    if (lobby.role) render();
-    else enterLobby('guest');
+    const before = lobby.flight;
+    lobby.flight = msg.flight === true;
+    if (!lobby.role) { enterLobby('guest'); return; } // (a flight that already runs: joined with the button)
+    render();
+    if (!before && lobby.flight) game.start();
+    if (before && !lobby.flight && state.multi) game.stop();
   }
+}
+
+// ============================================================================
+// Flight
+// ============================================================================
+startBtn.addEventListener('click', () => {
+  if (lobby.role === 'host' && !lobby.flight) {
+    lobby.flight = true;
+    for (const p of lobby.players) p.flying = true;
+    broadcast();
+    game.start();
+  } else if (lobby.role === 'guest' && lobby.flight) {
+    sendToHost({ t: 'fly', on: true });
+    game.start();
+  }
+});
+
+// R in flight. Guest: back to the lobby, the others fly on. Host: ends it for everyone, so ask first.
+let endPressed = -Infinity;
+export function leaveFlight() {
+  if (lobby.role === 'guest') {
+    sendToHost({ t: 'fly', on: false });
+    game.stop();
+    return;
+  }
+  const now = performance.now();
+  if (now - endPressed > CONFIG.hostEndConfirm * 1000) {
+    endPressed = now;
+    return;
+  }
+  endPressed = -Infinity;
+  lobby.flight = false;
+  for (const p of lobby.players) p.flying = false;
+  broadcast();
+  game.stop();
+}
+
+// player list in flight: name + what the others are doing (rebuilt only when something changed)
+let shownList = '';
+function drawFlightList(now) {
+  noticeEl.style.display = state.multi && now - endPressed < CONFIG.hostEndConfirm * 1000 ? 'block' : 'none';
+  const rows = !state.multi ? [] : lobby.players.map((p) => ({
+    name: p.name, color: PLAYER_COLORS[p.slot],
+    note: p.id === lobby.me ? 'you' : !p.flying ? 'in the lobby' : others.get(p.id)?.shown ? '' : 'away',
+  }));
+  const key = JSON.stringify(rows);
+  if (key === shownList) return;
+  shownList = key;
+  flightListEl.replaceChildren(...rows.map((r) => {
+    const row = document.createElement('div');
+    row.textContent = r.note ? `${r.name} (${r.note})` : r.name;
+    row.style.color = r.color;
+    row.style.opacity = r.note && r.note !== 'you' ? 0.55 : 1;
+    return row;
+  }));
 }
 
 // ============================================================================
@@ -160,13 +256,14 @@ function create() {
       lobby.me = HOST_ID;
       lobby.npcs = validNpcs(null);
       sentSkin = plane().id;
-      lobby.players = [{ id: HOST_ID, name: playerName(), skin: sentSkin }];
+      lobby.players = [{ id: HOST_ID, name: playerName(), skin: sentSkin, slot: 0, flying: false }];
       inviteInput.value = `${location.origin}${location.pathname}#join=${id}`;
       const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
       inviteNoteEl.textContent = local ? 'Test link: only works on this computer.' : 'Anyone with this link can join.';
       enterLobby('host');
     },
     message: hostMessage,
+    fast: hostFast,
     gone(id) {
       const before = lobby.players.length;
       lobby.players = lobby.players.filter((p) => p.id !== id);
@@ -186,6 +283,7 @@ function join() {
       sendToHost({ t: 'hello', version: CONFIG.netVersion, name: playerName(), skin: sentSkin });
     },
     message: guestMessage,
+    fast(buffer) { if (state.multi && isState(buffer)) receiveState(buffer); },
     fail(reason) { exitLobby('join', REASONS[reason]); },
   });
 }
@@ -229,8 +327,20 @@ for (const select of [npcCountSelect, npcLevelSelect]) {
   });
 }
 
-// called every frame: tell the others when the plane was changed
-export function updateLobby() {
+// called every frame (now: time of this frame in ms): sends our plane's state in flight, and
+// tells the others when a different plane was chosen
+let lastState = -Infinity;
+export function updateLobby(now) {
+  if (state.multi && now - lastState >= 1000 / CONFIG.netRate - 4) { // (-4: frames don't fit exactly)
+    lastState = now;
+    const buffer = packSelf(now);
+    if (lobby.role === 'guest') sendFastToHost(buffer);
+    else {
+      stampState(buffer, HOST_ID);
+      for (const p of lobby.players) if (p.flying && p.id !== HOST_ID) sendFastToGuest(p.id, buffer);
+    }
+  }
+  drawFlightList(performance.now());
   if (!lobby.role || plane().id === sentSkin) return;
   sentSkin = plane().id;
   if (lobby.role === 'host') {

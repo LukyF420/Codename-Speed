@@ -180,10 +180,15 @@ export const CONFIG = {
   edgeArrowRange: 800,     // m: off-screen hunters closer than this get a red arrow at the screen edge
 
   // Multiplayer
-  netVersion: 1,           // raise it whenever the messages between players change
+  netVersion: 2,           // raise it whenever the messages between players change
   netPing: 2,              // s between two "still here" messages
   netTimeout: 12,          // s without any message = connection lost
   netJoinTimeout: 20,      // s to reach the host before giving up
+  netRate: 30,             // own state sent per second in flight
+  netDelay: 100,           // ms: the others are shown this far in the past, so late messages don't show
+  netExtrapolate: 250,     // ms: fly straight on when messages are missing, then stop
+  netAwayTime: 1.5,        // s without a state = "away" (hidden tab), plane disappears
+  hostEndConfirm: 2,       // s: the host ends the flight by pressing R twice within this time
   lobbyMaxPlayers: 8,      // including the host
   lobbyNpcMax: 8,
   lobbyNpcLevels: ['easy', 'normal', 'hard'],

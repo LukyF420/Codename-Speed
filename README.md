@@ -17,8 +17,9 @@ On the first visit you enter a name (saved in your browser). The main menu then 
 
 ## Multiplayer (in development)
 
-Create a lobby, send the invite link to your friends (up to 8 players), and pick your planes.
-The Dogfight match itself is coming soon.
+Create a lobby, send the invite link to your friends (up to 8 players), pick your planes and fly
+over the city together. R goes back to the lobby (as the host: press it twice, it ends the flight
+for everyone). Dogfight is coming later, so there are no weapons or NPC planes yet.
 
 There is no game server: guests connect directly to the host's browser (WebRTC). The host and
 the guests can therefore see each other's IP address, and so can the connection services used

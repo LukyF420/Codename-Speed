@@ -11,6 +11,7 @@ let guests = new Map(); // host: id -> connection
 let nextGuestId = 1;
 let heartbeat = 0;
 let joinTimer = 0;
+const FAST_ID = 10;   // number of the fast channel, the same on both sides
 
 // PeerJS is loaded on first use only, so Singleplayer never contacts any service
 let loading = null;
@@ -26,8 +27,8 @@ function loadPeerJs() {
 }
 
 // a connection: { conn, seen (time of the last message), since, accepted }
-function addLink(conn, onMessage, onGone) {
-  const link = { conn, seen: performance.now(), since: performance.now(), accepted: false, gone: false };
+function addLink(conn, onMessage, onFast, onGone) {
+  const link = { conn, fast: null, seen: performance.now(), since: performance.now(), accepted: false, gone: false };
   link.drop = () => {
     if (link.gone) return;
     link.gone = true;
@@ -39,12 +40,25 @@ function addLink(conn, onMessage, onGone) {
     link.seen = performance.now();
     if (msg && typeof msg === 'object' && typeof msg.t === 'string' && msg.t !== 'ping') onMessage(msg);
   });
+  // second channel in the same connection for plane states: lost ones are not repeated and
+  // nobody waits for them (a newer one is already on its way)
+  conn.on('open', () => {
+    link.fast = conn.peerConnection.createDataChannel('fast', { negotiated: true, id: FAST_ID, ordered: false, maxRetransmits: 0 });
+    link.fast.binaryType = 'arraybuffer';
+    link.fast.onmessage = (e) => { if (!link.gone) onFast(e.data); };
+  });
   conn.on('close', link.drop);
   conn.on('error', link.drop);
   return link;
 }
 
 const post = (link, msg) => { if (link && !link.gone && link.conn.open) link.conn.send(msg); };
+
+// skipped while the line is congested: old states are worthless
+function postFast(link, buffer) {
+  if (!link || link.gone || !link.fast || link.fast.readyState !== 'open' || link.fast.bufferedAmount > 4096) return;
+  link.fast.send(buffer);
+}
 
 // Every netPing seconds: say "still here", drop silent connections, get back to the PeerJS server
 function beat() {
@@ -61,7 +75,7 @@ function beat() {
   if (!hostLink && peer && peer.open === false && peer.disconnected && !peer.destroyed) peer.reconnect();
 }
 
-// callbacks: open(lobbyId), message(guestId, msg), gone(guestId), online(bool), fail(reason)
+// callbacks: open(lobbyId), message(guestId, msg), fast(guestId, buffer), gone(guestId), online(bool), fail(reason)
 export async function startHost(callbacks) {
   leave();
   const mine = session;
@@ -86,12 +100,13 @@ export async function startHost(callbacks) {
     const id = nextGuestId++;
     guests.set(id, addLink(conn,
       (msg) => { if (mine === session) handlers.message(id, msg); },
+      (buffer) => { if (mine === session) handlers.fast(id, buffer); },
       () => { if (mine === session && guests.delete(id)) handlers.gone(id); }));
   });
   heartbeat = setInterval(beat, CONFIG.netPing * 1000);
 }
 
-// callbacks: open(), message(msg), fail(reason)
+// callbacks: open(), message(msg), fast(buffer), fail(reason)
 export async function startGuest(lobbyId, callbacks) {
   leave();
   const mine = session;
@@ -119,6 +134,7 @@ export async function startGuest(lobbyId, callbacks) {
     });
     hostLink = addLink(conn,
       (msg) => { if (mine === session) handlers.message(msg); },
+      (buffer) => { if (mine === session) handlers.fast(buffer); },
       () => { if (mine === session) fail(connected ? 'lost' : 'timeout'); });
   });
 }
@@ -132,6 +148,8 @@ function fail(reason) {
 
 export const sendToHost = (msg) => post(hostLink, msg);
 export const sendToGuest = (id, msg) => post(guests.get(id), msg);
+export const sendFastToHost = (buffer) => postFast(hostLink, buffer);
+export const sendFastToGuest = (id, buffer) => postFast(guests.get(id), buffer);
 
 // host: this guest is a player now
 export function acceptGuest(id) {

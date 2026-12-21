@@ -188,6 +188,15 @@ export function resetNpcs() {
   updateNpcs(0);
 }
 
+// multiplayer: no NPC planes (resetNpcs / resetHunters bring them back)
+export function hideNpcs() {
+  for (const npc of npcs) {
+    npc.alive = false;
+    npc.root.visible = false;
+    npc.markTime = 0;
+  }
+}
+
 // --- view markers: an NPC that comes into view gets a red square for npcMarkTime seconds ---
 const spotV = new THREE.Vector3();
 const spotDir = new THREE.Vector3();

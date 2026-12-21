@@ -124,6 +124,8 @@
     #skin option { background: #0b1026; }
     #skinstats { position: absolute; left: 0; right: 0; top: 74%; font-size: 17px; font-weight: 600; letter-spacing: 1px; white-space: pre; }
     #menuhelp { position: absolute; left: 0; right: 0; top: 80%; font-size: 18px; line-height: 1.8; opacity: 0.9; }
+    #flightlist { position: absolute; left: 32px; top: 24px; font-size: 18px; font-weight: 700; line-height: 1.5; white-space: pre; }
+    #notice { display: none; position: absolute; left: 0; right: 0; top: 26%; text-align: center; font-size: 24px; font-weight: 700; color: #ffd200; }
     #xhair { position: fixed; inset: 0; pointer-events: none; }
     #kills { display: none; position: absolute; left: 32px; top: 24px; font-size: 22px; font-weight: 700; }
     #weapon { display: none; position: absolute; left: 32px; bottom: 28px; font-size: 18px; font-weight: 800; letter-spacing: 2px; }
@@ -151,6 +153,8 @@
   <div id="hud">
     <div id="kills">KILLS <span id="killsval">0</span></div>
     <div id="weapon"></div>
+    <div id="flightlist"></div>
+    <div id="notice">Press R again to end the flight for everyone</div>
     <div id="stats">
       <div>RINGS <span id="rings">0 / 0</span></div>
       <div>TIME <span id="time">0.00</span></div>
@@ -241,7 +245,7 @@
           <small id="npcnote"></small>
         </div>
         <div id="lobbybuttons">
-          <button type="button" id="startmatch" disabled>Start</button>
+          <button type="button" id="startmatch" data-default disabled>Start</button>
           <button type="button" id="leavelobby">Leave lobby</button>
           <p id="startnote"></p>
           <div class="netstatus"></div>

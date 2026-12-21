@@ -11,6 +11,7 @@ import { ship, SKINS, plane, setSkin } from './planes.js';
 import { npcs } from './npcs.js';
 import { weapon, aimPoint } from './weapons.js';
 import { isUnlocked, requirement } from './rewards.js';
+import { others } from './players.js';
 import { enemyRockets, missileIncoming, healthPacks, boostPacks } from './survival.js';
 
 // m:ss
@@ -68,9 +69,9 @@ export function updateHud() {
 
   // kills (open world) + weapon status (in flight)
   const inGame = state.mode !== 'ready';
-  killsEl.style.display = inGame && state.world === 'open' ? 'block' : 'none';
+  killsEl.style.display = inGame && state.world === 'open' && !state.multi ? 'block' : 'none';
   killsValEl.textContent = state.kills;
-  weaponEl.style.display = inGame ? 'block' : 'none';
+  weaponEl.style.display = inGame && !state.multi ? 'block' : 'none';
   const p = plane();
   let status = '';
   if (p.weapon === 'rocket') {
@@ -105,8 +106,8 @@ let shownPickups = 0;
 // Survival: red arrows at the screen edge for hunters (and orange for rockets) that are
 // close but off screen, pointing toward them. Closer = bigger and brighter.
 const camSpace = new THREE.Vector3();
-// range: hunters/rockets only nearby; health packs at any distance (fixed brightness)
-function edgeArrow(pos, color, range = CONFIG.edgeArrowRange) {
+// range: hunters/rockets only nearby; health packs + players at any distance (fixed brightness)
+function edgeArrow(pos, color, range = CONFIG.edgeArrowRange, label = '') {
   const d = pos.distanceTo(camera.position);
   if (d > range) return;
   projV.copy(pos).project(camera);
@@ -133,7 +134,36 @@ function edgeArrow(pos, color, range = CONFIG.edgeArrowRange) {
   xctx.lineTo(x + Math.cos(a - 2.5) * size, y + Math.sin(a - 2.5) * size);
   xctx.closePath();
   xctx.fill();
+  if (label) { // toward the middle of the screen, always inside it
+    xctx.globalAlpha = 0.85;
+    xctx.font = '600 12px "Segoe UI", sans-serif';
+    xctx.textAlign = dx < -0.5 ? 'left' : dx > 0.5 ? 'right' : 'center';
+    xctx.fillText(label, clamp(x - dx * 20, 70, w * 2 - 70), y + dy * 20 + 4);
+  }
   xctx.globalAlpha = 1;
+}
+
+// name + distance over every other player's plane, also behind buildings; arrow when off screen
+function drawPlayerTags() {
+  xctx.shadowColor = '#000';
+  xctx.shadowBlur = 4;
+  for (const p of others.values()) {
+    if (!p.shown || p.exploding) continue;
+    const s = toScreen(p.pos, screenB);
+    if (!s.ok || s.x < 0 || s.x > xhair.width || s.y < 0 || s.y > xhair.height) {
+      edgeArrow(p.pos, p.color, Infinity, p.name);
+      continue;
+    }
+    const d = p.pos.distanceTo(camera.position);
+    const gap = clamp(3000 / d, 10, 90); // above the plane, also close up
+    xctx.fillStyle = p.color;
+    xctx.textAlign = 'center';
+    xctx.font = '700 15px "Segoe UI", sans-serif';
+    xctx.fillText(p.name, s.x, s.y - gap - 14);
+    xctx.font = '12px "Segoe UI", sans-serif';
+    xctx.fillText(d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`, s.x, s.y - gap);
+  }
+  xctx.shadowBlur = 0;
 }
 
 // ============================================================================
@@ -231,6 +261,11 @@ export function drawCrosshair(dt) {
       xctx.strokeRect(s.x - half, s.y - half, half * 2, half * 2);
       xctx.fillText(`BOOST ${Math.round(d)} m`, s.x, s.y + half + 14);
     }
+  }
+
+  if (state.multi) { // no weapons yet: no crosshair
+    drawPlayerTags();
+    return;
   }
 
   // aim assist zone (guns + laser): faint corner brackets around the normal crosshair position

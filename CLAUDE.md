@@ -60,7 +60,9 @@ src/weapons.js      machine guns, rockets + lock-on, laser
 src/hud.js          HUD text, plane dropdown, crosshairs, NPC markers, Survival HUD + edge arrows
 src/menu.js         menu screens (name, main, Singleplayer, Multiplayer) + player name
 src/net.js          multiplayer connections (PeerJS): host, guest, heartbeat
-src/lobby.js        multiplayer lobby: create / join, player list, NPC settings, invite link
+src/players.js      multiplayer: the other players' planes (states, smoothing)
+src/lobby.js        multiplayer lobby: create / join, player list, NPC settings, invite link,
+                    start / end of a flight
 src/main.js         entry point: input, game flow, flight physics, camera, main loop
 lib/three.module.js Three.js r170 (do not edit)
 lib/peerjs.min.js   PeerJS 1.5.5 (do not edit)
@@ -87,14 +89,27 @@ Lobby (built):
 - The host's browser is the center: guests connect only to the host (WebRTC through PeerJS and its
   free public server). net.js only moves messages, lobby.js gives them their meaning.
 - The host owns the player list and the NPC settings and sends the whole lobby (`t: 'lobby'`) after
-  each change; guests send `hello`, `skin`, `bye`. Everything received is checked (`valid...` in
+  each change; guests send `hello`, `skin`, `fly`, `bye`. Everything received is checked (`valid...` in
   lobby.js). Raise `CONFIG.netVersion` whenever messages change: other versions are refused.
 - PeerJS is loaded on first use; Singleplayer must never contact it.
 - Esc doesn't leave the lobby (it would end it for everyone), only the button does.
 - Values: Multiplayer block in `CONFIG`.
 
+Flying together (built, `state.multi`, no weapons and no NPC planes yet):
+- The host starts it for everyone (`lobby.flight`); guests can join later. Each player has a `slot`
+  (0-7): color and place in the start formation. R: a guest goes back to the lobby, the host has to
+  press it twice (ends it for all).
+- Every plane sends its state (36 bytes, `packSelf` in players.js) 30 times per second over a second,
+  unreliable channel; the host passes it on as messages arrive (not per frame), so it also works
+  while the host's tab is hidden.
+- The others are shown `netDelay` (100 ms) in the past along a smooth curve between two states.
+  At top speed a plane is really ~40 m or more ahead of where you see it: Dogfight must handle that.
+- No state for `netAwayTime` = "away", the plane disappears. A respawn raises the jump counter, so
+  the others don't see the plane glide there.
+- Players fly through each other; everyone has their own boost packs.
+
 Planned, not built yet:
-- Flying together, then Dogfight, max 8 players.
+- Dogfight, max 8 players, shared boost packs.
 - NPCs are optional and configured by the host in the lobby (number 0-8, easy / normal / hard).
   An NPC hunts the player nearest to it and switches when another player gets closer (with a
   small margin, so it doesn't flip-flop).

@@ -8,12 +8,13 @@ import { audio, initAudio, updateAudio, beep } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
 import { ship, shipModel, SKINS, plane, setSkin, stepSkin } from './planes.js';
 import { triggerExplosion, stopAllExplosions, updateExplosions, updateSpeedLines, updateEffects } from './effects.js';
-import { npcs, updateNpcs, resetNpcs, updateNpcSpotting, destroyNpc } from './npcs.js';
+import { npcs, updateNpcs, resetNpcs, hideNpcs, updateNpcSpotting, destroyNpc } from './npcs.js';
 import { updateWeapons, resetWeapons } from './weapons.js';
 import { setMessage, updateHud, drawCrosshair, refreshSkinOptions, showReward, formatTime, setSurvivalBest } from './hud.js';
 import { unlock } from './rewards.js';
 import { showScreen, menuKey } from './menu.js';
-import { updateLobby } from './lobby.js';
+import { updateLobby, connectGame, leaveFlight, mySlot } from './lobby.js';
+import { updatePlayers, resetPlayers, playerSpawn, countJump } from './players.js';
 import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoostPacks, updateBoostPacks } from './survival.js';
 
 // ============================================================================
@@ -24,7 +25,10 @@ window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement && e.code !== 'Escape') return; // typing: no game keys
   if (state.mode === 'ready' && menuKey(e)) return;
   keys.add(e.code);
-  if (e.code === 'KeyR') restart();
+  if (e.code === 'KeyR') {
+    if (!state.multi) restart();
+    else if (!e.repeat) leaveFlight();
+  }
   const startRace = e.code === 'Enter' || e.code === 'NumpadEnter';
   const startOpen = e.code === 'KeyO';
   const startSurvival = e.code === 'KeyS' && !e.ctrlKey;
@@ -75,6 +79,7 @@ const prevPos = new THREE.Vector3();
 function placeShip(pos, dir) {
   ship.position.copy(pos);
   prevPos.copy(pos);
+  countJump(); // multiplayer: the others see a jump, not a very fast flight
   // point the ship along dir, wings level
   shipEuler.set(Math.asin(clamp(dir.y, -1, 1)), Math.atan2(-dir.x, -dir.z), 0);
   ship.quaternion.setFromEuler(shipEuler);
@@ -90,8 +95,9 @@ function setWorld(world) {
     state.checkpoint.pos.copy(track.getPointAt(0));
     state.checkpoint.dir.copy(track.getTangentAt(0)).normalize();
   } else {
-    state.checkpoint.pos.copy(openSpawn.pos);
-    state.checkpoint.dir.copy(openSpawn.dir);
+    const spawn = state.multi ? playerSpawn(mySlot()) : openSpawn;
+    state.checkpoint.pos.copy(spawn.pos);
+    state.checkpoint.dir.copy(spawn.dir);
   }
   placeShip(state.checkpoint.pos, state.checkpoint.dir);
   snapCamera();
@@ -111,6 +117,8 @@ function restart() {
   state.shake = 0;
   state.kills = 0;
   state.survival = false;
+  state.multi = false;
+  resetPlayers();
   stopAllExplosions();
   resetWeapons();
   clearHunterShots();
@@ -125,7 +133,9 @@ function restart() {
 }
 
 // survival: true = Survival mode (open world map, the NPCs hunt you)
-function startGame(world, survival = false) {
+// multi: true = flying together with the other players of the lobby (open world map)
+function startGame(world, survival = false, multi = false) {
+  state.multi = multi;
   menuEl.style.display = 'none';
   skinSelect.blur(); // W/S/arrows must not change the dropdown during flight
   shipModel.rotation.y = 0; // undo the menu spin
@@ -137,10 +147,21 @@ function startGame(world, survival = false) {
   if (survival) resetHunters();
   else clearHunterShots(); // (also hides the health packs)
   resetBoostPacks(world === 'open'); // boost packs: Open World + Survival
-  if (!survival && world === 'open') resetNpcs();
+  if (multi) { hideNpcs(); resetPlayers(); }
+  else if (!survival && world === 'open') resetNpcs();
   state.mode = 'countdown';
   state.countdown = CONFIG.countdown;
 }
+
+// multiplayer flight: started / ended by the lobby
+connectGame({
+  start() {
+    initAudio();
+    if (audio && audio.ctx.state === 'suspended') audio.ctx.resume();
+    startGame('open', false, true);
+  },
+  stop: restart, // back to the lobby screen
+});
 
 // Crash anywhere: blow up, then respawn after CONFIG.explosionTime (see updateFlight)
 function crash() {
@@ -448,19 +469,21 @@ function tick() {
       if (state.health <= 0 && state.exploding === 0) crash(); // shot down -> game over
       checkSurvivalLevel();
     }
+  } else if (state.multi) {
+    updatePlayers(dt, clock.oldTime); // (oldTime: when this frame started, in ms)
   } else if (state.world === 'open') {
     updateNpcs(dt);
   }
-  updateWeapons(dt);
+  if (!state.multi) updateWeapons(dt); // no weapons while flying together
   updateCamera(dt);
-  if (state.world === 'open' && (state.mode === 'playing' || state.mode === 'finished')) updateNpcSpotting(dt);
-  if (state.world === 'open' && !state.survival && state.mode !== 'ready') checkKillRewards(); // not in Survival
+  if (state.world === 'open' && !state.multi && (state.mode === 'playing' || state.mode === 'finished')) updateNpcSpotting(dt);
+  if (state.world === 'open' && !state.survival && !state.multi && state.mode !== 'ready') checkKillRewards(); // not in Survival
   updateSpeedLines(dt);
   updateExplosions(dt);
   updateEffects(dt);
   updateAudio(speedFraction());
   updateHud();
-  updateLobby();
+  updateLobby(clock.oldTime);
   drawCrosshair(dt);
 
   renderer.render(scene, camera);

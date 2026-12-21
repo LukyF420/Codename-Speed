@@ -35,6 +35,7 @@ export const state = {
   heal: 0,         // green screen flash after picking up a health pack, 0..1
   pickups: 0,      // health packs picked up (the HUD shows "+HEALTH" when this changes)
   hurt: 0,         // red screen-edge flash, 0..1
+  multi: false,    // true while flying together (world = 'open', see lobby.js)
   level: 1,        // hunters' speed level (one per minute)
 };
 
