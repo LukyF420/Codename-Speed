@@ -33,8 +33,9 @@ A browser flying game whose single most important goal is: **it must FEEL fast.*
    ```
    in this folder, then open http://localhost:8000 (opening index.html directly via file:// does
    not work because of ES modules).
-10. Repository: https://github.com/LukyF420/Codename-Speed (private), branch `main`. Commit and push
-    only when the user asks, and only after a Go!.
+10. Repository: https://github.com/LukyF420/Codename-Speed (private). `main` = the stable version,
+    `dev` = new work (multiplayer). Work on `dev`; merge into `main` only when the user asks.
+    Commit and push only when the user asks, and only after a Go!.
 
 ## Structure
 
