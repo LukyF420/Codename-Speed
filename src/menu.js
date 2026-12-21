@@ -1,6 +1,6 @@
-// Menu screens: player name, main menu, Singleplayer, Multiplayer.
+// Menu screens and player name. (What happens inside the lobby screens: lobby.js)
 import { state } from './state.js';
-import { menuScreens, nameForm, nameInput, nameHintEl, pilotNameEl } from './dom.js';
+import { menuScreens, nameForm, nameInput, nameHintEl, pilotNameEls } from './dom.js';
 
 // ============================================================================
 // Player name (saved in localStorage 'speed.name')
@@ -26,24 +26,29 @@ nameForm.addEventListener('submit', (e) => {
   if (!entered) return;
   name = entered;
   try { localStorage.setItem(STORAGE_KEY, name); } catch { /* storage blocked: kept for this session only */ }
-  showScreen('main');
+  showScreen(state.home);
 });
 
 // ============================================================================
 // Screens
 // ============================================================================
-// screen: name | main | single | multi (only visible while state.mode is 'ready')
+// screen: name | main | single | multi | join | lobby (only visible while state.mode is 'ready').
+// Each block in index.html lists its screens in data-screen.
+const listeners = [];
+export const onScreen = (fn) => listeners.push(fn); // fn(screen) after every change
+
 export function showScreen(screen) {
   state.menu = name ? screen : 'name'; // no way past the name screen without a name
-  for (const el of menuScreens) el.style.display = el.dataset.screen === state.menu ? 'block' : 'none';
+  for (const el of menuScreens) el.style.display = el.dataset.screen.split(' ').includes(state.menu) ? 'block' : 'none';
   if (document.activeElement) document.activeElement.blur(); // keys go to the game, not to a hidden element
-  pilotNameEl.textContent = name; // (textContent: a name can never inject HTML)
+  for (const el of pilotNameEls) el.textContent = name; // (textContent: a name can never inject HTML)
   if (state.menu === 'name') {
     nameInput.value = name;
     nameHintEl.classList.remove('error');
     nameInput.focus();
     nameInput.select();
   }
+  for (const fn of listeners) fn(state.menu);
 }
 
 // buttons: <button data-goto="screen">
@@ -57,15 +62,23 @@ export function menuKey(e) {
   const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
   // a focused button (Tab) reacts to Enter / Space itself
   if ((enter || e.code === 'Space') && e.target instanceof HTMLButtonElement) return true;
+  if (enter) { // Enter = the screen's main button (data-default)
+    const button = document.querySelector(`#menu [data-screen~="${state.menu}"] [data-default]`);
+    if (button) {
+      e.preventDefault();
+      if (!e.repeat) button.click(); // a held key doesn't jump through several screens
+      return true;
+    }
+  }
   let next = null;
-  if (e.code === 'Escape' && state.menu !== 'main') next = 'main';
+  // (not in the lobby: leaving it by accident would end it for everyone)
+  if (e.code === 'Escape' && state.menu !== 'main' && state.menu !== 'lobby') next = 'main';
   else if (state.menu === 'main') {
-    if (enter) next = 'single';
     if (e.code === 'KeyM') next = 'multi';
     if (e.code === 'KeyN') next = 'name';
   } else if (state.menu === 'name' && enter) next = 'name'; // clicked beside the field: focus it again
   if (!next) return false;
   e.preventDefault(); // (N must not be typed into the name field)
-  if (!e.repeat) showScreen(next); // a held key doesn't jump through several screens
+  if (!e.repeat) showScreen(next);
   return true;
 }

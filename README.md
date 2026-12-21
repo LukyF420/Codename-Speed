@@ -3,7 +3,9 @@
 A browser flying game with one goal: **it has to feel fast.**
 Plain JavaScript + Three.js, no build tools, no install.
 
-## Run it
+**Play online: https://lukyf420.github.io/Codename-Speed/**
+
+## Run it locally
 
     python -m http.server 8000
 
@@ -11,7 +13,17 @@ Then open http://localhost:8000 (opening index.html directly does not work, beca
 of ES modules).
 
 On the first visit you enter a name (saved in your browser). The main menu then offers
-**Singleplayer** and **Multiplayer** (Dogfight, coming soon).
+**Singleplayer** and **Multiplayer**.
+
+## Multiplayer (in development)
+
+Create a lobby, send the invite link to your friends (up to 8 players), and pick your planes.
+The Dogfight match itself is coming soon.
+
+There is no game server: guests connect directly to the host's browser (WebRTC). The host and
+the guests can therefore see each other's IP address, and so can the connection services used
+(PeerJS, Google STUN). Only share invite links with people you trust. Singleplayer doesn't
+contact these services.
 
 ## Game modes (Singleplayer)
 
@@ -65,5 +77,7 @@ Arrow), or get 10 / 15 / 20 kills in one Open World flight (Gold Twin / Stingray
 
 - [Three.js](https://threejs.org) r170, bundled in `lib/` (no npm). MIT License, see
   [lib/THREE-LICENSE.txt](lib/THREE-LICENSE.txt).
+- [PeerJS](https://peerjs.com) 1.5.5 for multiplayer connections, also bundled. MIT License, see
+  [lib/PEERJS-LICENSE.txt](lib/PEERJS-LICENSE.txt).
 - Plain ES modules in `src/`, all tuning values in `src/config.js`.
 - Project rules and full details for development: [CLAUDE.md](CLAUDE.md).

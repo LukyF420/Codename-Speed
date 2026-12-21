@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { renderer, scene, camera, clamp, damp, raceGroup, openGroup } from './core.js';
-import { messageEl, menuEl, skinSelect, nameInput } from './dom.js';
+import { messageEl, menuEl, skinSelect } from './dom.js';
 import { state, keys, pointer, forward, speedFraction } from './state.js';
 import { audio, initAudio, updateAudio, beep } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
@@ -13,6 +13,7 @@ import { updateWeapons, resetWeapons } from './weapons.js';
 import { setMessage, updateHud, drawCrosshair, refreshSkinOptions, showReward, formatTime, setSurvivalBest } from './hud.js';
 import { unlock } from './rewards.js';
 import { showScreen, menuKey } from './menu.js';
+import { updateLobby } from './lobby.js';
 import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoostPacks, updateBoostPacks } from './survival.js';
 
 // ============================================================================
@@ -20,7 +21,7 @@ import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoos
 // ============================================================================
 
 window.addEventListener('keydown', (e) => {
-  if (e.target === nameInput && e.code !== 'Escape') return; // typing a name: no game keys
+  if (e.target instanceof HTMLInputElement && e.code !== 'Escape') return; // typing: no game keys
   if (state.mode === 'ready' && menuKey(e)) return;
   keys.add(e.code);
   if (e.code === 'KeyR') restart();
@@ -28,7 +29,7 @@ window.addEventListener('keydown', (e) => {
   const startOpen = e.code === 'KeyO';
   const startSurvival = e.code === 'KeyS' && !e.ctrlKey;
   const inSingleMenu = state.mode === 'ready' && state.menu === 'single';
-  if (inSingleMenu) {
+  if (inSingleMenu || (state.mode === 'ready' && state.menu === 'lobby')) {
     // A/D or Left/Right switch the plane. preventDefault so a focused
     // dropdown doesn't also change its value on the same key press.
     if (e.code === 'KeyA' || e.code === 'ArrowLeft') { stepSkin(-1); e.preventDefault(); }
@@ -459,6 +460,7 @@ function tick() {
   updateEffects(dt);
   updateAudio(speedFraction());
   updateHud();
+  updateLobby();
   drawCrosshair(dt);
 
   renderer.render(scene, camera);

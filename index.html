@@ -80,7 +80,31 @@
     .menubox p { margin: 14px 0 0; }
     .menubox b { color: #ffd200; }
     .menuhead { font-size: 22px; font-weight: 700; letter-spacing: 3px; margin-bottom: 12px; }
-    #pilotname { font-weight: 800; white-space: pre; }
+    .pilotname { font-weight: 800; white-space: pre; }
+    #menu button:disabled { opacity: 0.4; cursor: default; }
+    #menu button:disabled:hover { border-color: rgba(255, 255, 255, 0.35); }
+    .privacy { max-width: 720px; margin: 14px auto 0 !important; font-size: 14px; line-height: 1.5; opacity: 0.85; }
+    .netstatus { min-height: 1.5em; font-weight: 700; color: #ffd200; }
+    .panel {
+      position: absolute; top: 17%; width: 290px; padding: 14px 18px; text-align: left; font-size: 16px; line-height: 1.5;
+      background: rgba(10, 16, 40, 0.75); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px;
+    }
+    .panel h2 { margin: 0 0 8px; font-size: 16px; font-weight: 800; letter-spacing: 3px; }
+    .panel small { display: block; min-height: 1.4em; font-size: 13px; opacity: 0.75; }
+    #players { list-style: none; margin: 0; padding: 0; }
+    #players li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+    #players b { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+    #players span { flex: none; font-size: 13px; line-height: 24px; opacity: 0.8; }
+    #invite { margin-bottom: 14px; }
+    #invitelink { box-sizing: border-box; width: 100%; margin-bottom: 8px; }
+    #menu .panel button { margin: 0; padding: 6px 16px; font-size: 16px; }
+    #invitelink, .panel select {
+      pointer-events: auto; padding: 5px 8px; font: 14px "Segoe UI", system-ui, sans-serif; color: #fff;
+      background: #0b1026; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px;
+    }
+    .panel select:disabled { opacity: 0.6; }
+    #lobbybuttons { position: absolute; left: 0; right: 0; top: 81%; }
+    #lobbybuttons p { margin: 8px 0 0; font-size: 15px; }
     #namehint { opacity: 0.8; }
     #namehint.error { color: #ff5a6e; opacity: 1; }
     #title {
@@ -156,18 +180,20 @@
       </div>
       <div data-screen="main">
         <div class="menubox">
-          <button type="button" class="big" data-goto="single">SINGLEPLAYER</button>
+          <button type="button" class="big" data-goto="single" data-default>SINGLEPLAYER</button>
           <button type="button" class="big" data-goto="multi">MULTIPLAYER</button>
           <p><b>Enter</b> Singleplayer &nbsp;·&nbsp; <b>M</b> Multiplayer</p>
-          <p>Pilot: <span id="pilotname"></span> <button type="button" class="small" data-goto="name">Change name (N)</button></p>
+          <p>Pilot: <span class="pilotname"></span> <button type="button" class="small" data-goto="name">Change name (N)</button></p>
         </div>
       </div>
-      <div data-screen="single">
+      <div data-screen="single lobby">
         <div id="skinpick">
           <label for="skin">PLANE</label>
           <select id="skin"></select>
         </div>
         <div id="skinstats"></div>
+      </div>
+      <div data-screen="single">
         <div id="menuhelp">
           <b>Enter</b> Race &nbsp;·&nbsp; <b>O</b> Open World &nbsp;·&nbsp; <b>S</b> Survival<span id="survbest"></span> &nbsp;·&nbsp; <b>Esc</b> Back<br>
           A / D switch plane &nbsp;·&nbsp; WASD / Arrows steer &nbsp;·&nbsp; Shift / Space boost<br>
@@ -176,8 +202,49 @@
       </div>
       <div data-screen="multi">
         <div class="menubox">
-          <div class="menuhead">DOGFIGHT &ndash; COMING SOON</div>
+          <div class="menuhead">MULTIPLAYER</div>
+          <button type="button" id="createlobby" data-default>Create lobby (Enter)</button>
           <button type="button" data-goto="main">Back (Esc)</button>
+          <div class="netstatus"></div>
+          <p class="privacy">Multiplayer connects computers directly: everyone who joins can see your IP address, and you
+            can see theirs. The connection services PeerJS and Google (STUN) see it too. Only share the invite link with
+            people you trust.</p>
+        </div>
+      </div>
+      <div data-screen="join">
+        <div class="menubox">
+          <div class="menuhead">JOIN LOBBY AS <span class="pilotname"></span></div>
+          <button type="button" id="joinlobby" data-default>Join (Enter)</button>
+          <button type="button" data-goto="name">Change name</button>
+          <button type="button" data-goto="main">Cancel (Esc)</button>
+          <div class="netstatus"></div>
+          <p class="privacy">Multiplayer connects computers directly: the host of this lobby can see your IP address, and you
+            can see theirs. Other players can't. The connection services PeerJS and Google (STUN) see it too. Only join
+            people you trust.</p>
+        </div>
+      </div>
+      <div data-screen="lobby">
+        <div class="panel" style="left: 32px">
+          <h2>PLAYERS <span id="playercount"></span></h2>
+          <ul id="players"></ul>
+        </div>
+        <div class="panel" style="right: 32px">
+          <div id="invite">
+            <h2>INVITE LINK</h2>
+            <input id="invitelink" type="text" readonly aria-label="Invite link">
+            <button type="button" id="copylink">Copy link</button>
+            <small id="invitenote"></small>
+          </div>
+          <h2>NPC PLANES</h2>
+          <label>Number <select id="npccount"></select></label> &nbsp;
+          <label>Level <select id="npclevel"></select></label>
+          <small id="npcnote"></small>
+        </div>
+        <div id="lobbybuttons">
+          <button type="button" id="startmatch" disabled>Start</button>
+          <button type="button" id="leavelobby">Leave lobby</button>
+          <p id="startnote"></p>
+          <div class="netstatus"></div>
         </div>
       </div>
     </div>

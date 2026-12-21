@@ -179,6 +179,15 @@ export const CONFIG = {
   hunterLaserOff: 2,       // ... off
   edgeArrowRange: 800,     // m: off-screen hunters closer than this get a red arrow at the screen edge
 
+  // Multiplayer
+  netVersion: 1,           // raise it whenever the messages between players change
+  netPing: 2,              // s between two "still here" messages
+  netTimeout: 12,          // s without any message = connection lost
+  netJoinTimeout: 20,      // s to reach the host before giving up
+  lobbyMaxPlayers: 8,      // including the host
+  lobbyNpcMax: 8,
+  lobbyNpcLevels: ['easy', 'normal', 'hard'],
+
   // Misc
   countdown: 3,
   menuSpinTime: 12,        // seconds per full turn of the plane in the menu

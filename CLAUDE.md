@@ -33,9 +33,11 @@ A browser flying game whose single most important goal is: **it must FEEL fast.*
    ```
    in this folder, then open http://localhost:8000 (opening index.html directly via file:// does
    not work because of ES modules).
-10. Repository: https://github.com/LukyF420/Codename-Speed (private). `main` = the stable version,
+10. Repository: https://github.com/LukyF420/Codename-Speed (public). `main` = the stable version,
     `dev` = new work (multiplayer). Work on `dev`; merge into `main` only when the user asks.
-    Commit and push only when the user asks, and only after a Go!.
+    Commit and push only when the user asks, and only after a Go!. GitHub Pages publishes `dev` at
+    https://lukyf420.github.io/Codename-Speed/ (switch to `main` once multiplayer is stable), so
+    every push to `dev` goes live. Never commit private data.
 
 ## Structure
 
@@ -57,9 +59,13 @@ src/survival.js     Survival: hunter AI + obstacle avoidance, hunter weapons, pl
 src/weapons.js      machine guns, rockets + lock-on, laser
 src/hud.js          HUD text, plane dropdown, crosshairs, NPC markers, Survival HUD + edge arrows
 src/menu.js         menu screens (name, main, Singleplayer, Multiplayer) + player name
+src/net.js          multiplayer connections (PeerJS): host, guest, heartbeat
+src/lobby.js        multiplayer lobby: create / join, player list, NPC settings, invite link
 src/main.js         entry point: input, game flow, flight physics, camera, main loop
 lib/three.module.js Three.js r170 (do not edit)
-lib/THREE-LICENSE.txt  its MIT licence text (must stay with it)
+lib/peerjs.min.js   PeerJS 1.5.5 (do not edit)
+lib/*-LICENSE.txt   their licence texts (must stay with them)
+.nojekyll           GitHub Pages: serve the files as they are
 ```
 
 Imports only go "downward" in that list (no circular imports); nothing imports `main.js`.
@@ -67,20 +73,31 @@ Imports only go "downward" in that list (no circular imports); nothing imports `
 ## Menu
 
 - Screens (`state.menu`, switched by `showScreen` in menu.js, one `data-screen` block each in
-  index.html): `name` -> `main` -> `single` or `multi`. Esc goes back to `main`.
+  index.html): `name` -> `main` -> `single` or `multi`; `join` and `lobby` see Multiplayer. Esc goes back to `main`.
 - The name screen comes first until a name is saved (1–16 characters, localStorage `speed.name`,
   changed with N in the main menu). While typing, game keys are ignored. Always show names with
   `textContent` and pass names from other players through `cleanName`.
-- Main menu: Enter = Singleplayer, M = Multiplayer (placeholder for now).
+- Main menu: Enter = Singleplayer, M = Multiplayer. Enter presses a screen's `data-default` button.
 
-## Multiplayer (planned, not built yet)
+## Multiplayer
 
-- Dogfight first, max 8 players, invite link to a lobby. The host's browser runs the match,
-  the others connect to it directly (WebRTC via PeerJS, to be bundled in `lib/`).
-- NPCs in the lobby are optional and configured by the host. An NPC hunts the player nearest to it
-  and switches when another player gets closer (with a small margin, so it doesn't flip-flop).
-- Hosting: public repository + GitHub Pages; before that, a short privacy notice is needed
-  (players can see each other's IP address).
+Lobby (built):
+- `multi` screen -> Create lobby; an invite link (`#join=<lobby id>`) opens the `join` screen (name
+  first, if none is saved). Both show the privacy notice before anything connects. Then `lobby`.
+- The host's browser is the center: guests connect only to the host (WebRTC through PeerJS and its
+  free public server). net.js only moves messages, lobby.js gives them their meaning.
+- The host owns the player list and the NPC settings and sends the whole lobby (`t: 'lobby'`) after
+  each change; guests send `hello`, `skin`, `bye`. Everything received is checked (`valid...` in
+  lobby.js). Raise `CONFIG.netVersion` whenever messages change: other versions are refused.
+- PeerJS is loaded on first use; Singleplayer must never contact it.
+- Esc doesn't leave the lobby (it would end it for everyone), only the button does.
+- Values: Multiplayer block in `CONFIG`.
+
+Planned, not built yet:
+- Flying together, then Dogfight, max 8 players.
+- NPCs are optional and configured by the host in the lobby (number 0-8, easy / normal / hard).
+  An NPC hunts the player nearest to it and switches when another player gets closer (with a
+  small margin, so it doesn't flip-flop).
 
 ## Game modes
 

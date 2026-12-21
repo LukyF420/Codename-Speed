@@ -8,7 +8,8 @@ import { clamp } from './core.js';
 // ============================================================================
 export const state = {
   mode: 'ready', // ready | countdown | playing | finished | over (Survival: you died)
-  menu: 'main',  // menu screen while mode is 'ready': name | main | single | multi (see menu.js)
+  menu: 'main',  // menu screen while mode is 'ready': name | main | single | multi | join | lobby (see menu.js)
+  home: 'main',  // screen after entering a name: main, or join (opened with an invite link)
   world: 'race', // race | open
   countdown: 0,
   time: 0,
