@@ -10,7 +10,10 @@ Plain JavaScript + Three.js, no build tools, no install.
 Then open http://localhost:8000 (opening index.html directly does not work, because
 of ES modules).
 
-## Game modes
+On the first visit you enter a name (saved in your browser). The main menu then offers
+**Singleplayer** and **Multiplayer** (Dogfight, coming soon).
+
+## Game modes (Singleplayer)
 
 | Key | Mode | Goal |
 |-----|------|------|
@@ -28,6 +31,7 @@ of ES modules).
 | Fire | F or left mouse button |
 | Switch plane (menu) | A / D |
 | Back to menu | R |
+| Back to main menu (in a menu) | Esc |
 
 ## Planes
 
@@ -59,6 +63,7 @@ Arrow), or get 10 / 15 / 20 kills in one Open World flight (Gold Twin / Stingray
 
 ## Tech
 
-- Three.js r170, bundled in `lib/` (no npm).
+- [Three.js](https://threejs.org) r170, bundled in `lib/` (no npm). MIT License, see
+  [lib/THREE-LICENSE.txt](lib/THREE-LICENSE.txt).
 - Plain ES modules in `src/`, all tuning values in `src/config.js`.
 - Project rules and full details for development: [CLAUDE.md](CLAUDE.md).

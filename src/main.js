@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { renderer, scene, camera, clamp, damp, raceGroup, openGroup } from './core.js';
-import { messageEl, menuEl, skinSelect } from './dom.js';
+import { messageEl, menuEl, skinSelect, nameInput } from './dom.js';
 import { state, keys, pointer, forward, speedFraction } from './state.js';
 import { audio, initAudio, updateAudio, beep } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
@@ -12,6 +12,7 @@ import { npcs, updateNpcs, resetNpcs, updateNpcSpotting, destroyNpc } from './np
 import { updateWeapons, resetWeapons } from './weapons.js';
 import { setMessage, updateHud, drawCrosshair, refreshSkinOptions, showReward, formatTime, setSurvivalBest } from './hud.js';
 import { unlock } from './rewards.js';
+import { showScreen, menuKey } from './menu.js';
 import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoostPacks, updateBoostPacks } from './survival.js';
 
 // ============================================================================
@@ -19,18 +20,21 @@ import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoos
 // ============================================================================
 
 window.addEventListener('keydown', (e) => {
+  if (e.target === nameInput && e.code !== 'Escape') return; // typing a name: no game keys
+  if (state.mode === 'ready' && menuKey(e)) return;
   keys.add(e.code);
   if (e.code === 'KeyR') restart();
   const startRace = e.code === 'Enter' || e.code === 'NumpadEnter';
   const startOpen = e.code === 'KeyO';
   const startSurvival = e.code === 'KeyS' && !e.ctrlKey;
-  if (state.mode === 'ready') {
-    // menu: A/D or Left/Right switch the plane. preventDefault so a focused
+  const inSingleMenu = state.mode === 'ready' && state.menu === 'single';
+  if (inSingleMenu) {
+    // A/D or Left/Right switch the plane. preventDefault so a focused
     // dropdown doesn't also change its value on the same key press.
     if (e.code === 'KeyA' || e.code === 'ArrowLeft') { stepSkin(-1); e.preventDefault(); }
     if (e.code === 'KeyD' || e.code === 'ArrowRight') { stepSkin(1); e.preventDefault(); }
   }
-  if ((startRace || startOpen || startSurvival) && state.mode === 'ready') {
+  if ((startRace || startOpen || startSurvival) && inSingleMenu && !e.repeat) {
     e.preventDefault(); // (S: a focused dropdown would otherwise jump to "Stingray")
     // a key press counts as a user gesture, so audio may start here
     initAudio();
@@ -116,6 +120,7 @@ function restart() {
   setWorld('race');
   setMessage('');
   menuEl.style.display = '';
+  showScreen(state.menu); // the screen the game was started from
 }
 
 // survival: true = Survival mode (open world map, the NPCs hunt you)

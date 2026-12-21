@@ -65,6 +65,24 @@
     }
     @keyframes blink { to { visibility: hidden; } }
     #menu { position: absolute; inset: 0; text-align: center; }
+    #menu [data-screen] { display: none; }
+    #menu button, #nameinput {
+      pointer-events: auto; padding: 8px 22px; margin: 0 8px;
+      font: 600 20px "Segoe UI", system-ui, sans-serif; color: #fff;
+      background: rgba(10, 16, 40, 0.75); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px;
+    }
+    #menu button { cursor: pointer; }
+    #menu button:hover, #menu button:focus-visible, #nameinput:focus { border-color: #ffd200; outline: none; }
+    #menu button.big { min-width: 220px; padding: 14px 24px; font-size: 24px; font-weight: 800; letter-spacing: 2px; }
+    #menu button.small { padding: 4px 14px; font-size: 15px; }
+    #nameinput { width: 260px; text-align: center; user-select: text; }
+    .menubox { position: absolute; left: 0; right: 0; top: 68%; font-size: 18px; line-height: 1.8; }
+    .menubox p { margin: 14px 0 0; }
+    .menubox b { color: #ffd200; }
+    .menuhead { font-size: 22px; font-weight: 700; letter-spacing: 3px; margin-bottom: 12px; }
+    #pilotname { font-weight: 800; white-space: pre; }
+    #namehint { opacity: 0.8; }
+    #namehint.error { color: #ff5a6e; opacity: 1; }
     #title {
       position: absolute; left: 0; right: 0; top: 8%;
       font-size: 72px; font-weight: 800; font-style: italic; letter-spacing: 10px;
@@ -128,15 +146,39 @@
     <div id="reward"></div>
     <div id="menu">
       <div id="title">SPEED</div>
-      <div id="skinpick">
-        <label for="skin">PLANE</label>
-        <select id="skin"></select>
+      <!-- one block per menu screen, switched by showScreen() in menu.js -->
+      <div data-screen="name">
+        <form id="nameform" class="menubox" autocomplete="off">
+          <div class="menuhead"><label for="nameinput">YOUR NAME</label></div>
+          <input id="nameinput" type="text" spellcheck="false"><button type="submit">OK</button>
+          <p id="namehint">1 to 16 characters &nbsp;·&nbsp; Enter to continue</p>
+        </form>
       </div>
-      <div id="skinstats"></div>
-      <div id="menuhelp">
-        <b>Enter</b> Race &nbsp;·&nbsp; <b>O</b> Open World &nbsp;·&nbsp; <b>S</b> Survival<span id="survbest"></span><br>
-        A / D switch plane &nbsp;·&nbsp; WASD / Arrows steer &nbsp;·&nbsp; Shift / Space boost<br>
-        Ctrl / Right click brake &nbsp;·&nbsp; F / Left click fire &nbsp;·&nbsp; R menu
+      <div data-screen="main">
+        <div class="menubox">
+          <button type="button" class="big" data-goto="single">SINGLEPLAYER</button>
+          <button type="button" class="big" data-goto="multi">MULTIPLAYER</button>
+          <p><b>Enter</b> Singleplayer &nbsp;·&nbsp; <b>M</b> Multiplayer</p>
+          <p>Pilot: <span id="pilotname"></span> <button type="button" class="small" data-goto="name">Change name (N)</button></p>
+        </div>
+      </div>
+      <div data-screen="single">
+        <div id="skinpick">
+          <label for="skin">PLANE</label>
+          <select id="skin"></select>
+        </div>
+        <div id="skinstats"></div>
+        <div id="menuhelp">
+          <b>Enter</b> Race &nbsp;·&nbsp; <b>O</b> Open World &nbsp;·&nbsp; <b>S</b> Survival<span id="survbest"></span> &nbsp;·&nbsp; <b>Esc</b> Back<br>
+          A / D switch plane &nbsp;·&nbsp; WASD / Arrows steer &nbsp;·&nbsp; Shift / Space boost<br>
+          Ctrl / Right click brake &nbsp;·&nbsp; F / Left click fire &nbsp;·&nbsp; R menu
+        </div>
+      </div>
+      <div data-screen="multi">
+        <div class="menubox">
+          <div class="menuhead">DOGFIGHT &ndash; COMING SOON</div>
+          <button type="button" data-goto="main">Back (Esc)</button>
+        </div>
       </div>
     </div>
   </div>

@@ -56,11 +56,31 @@ src/survival.js     Survival: hunter AI + obstacle avoidance, hunter weapons, pl
                     health packs + boost packs
 src/weapons.js      machine guns, rockets + lock-on, laser
 src/hud.js          HUD text, plane dropdown, crosshairs, NPC markers, Survival HUD + edge arrows
+src/menu.js         menu screens (name, main, Singleplayer, Multiplayer) + player name
 src/main.js         entry point: input, game flow, flight physics, camera, main loop
 lib/three.module.js Three.js r170 (do not edit)
+lib/THREE-LICENSE.txt  its MIT licence text (must stay with it)
 ```
 
 Imports only go "downward" in that list (no circular imports); nothing imports `main.js`.
+
+## Menu
+
+- Screens (`state.menu`, switched by `showScreen` in menu.js, one `data-screen` block each in
+  index.html): `name` -> `main` -> `single` or `multi`. Esc goes back to `main`.
+- The name screen comes first until a name is saved (1–16 characters, localStorage `speed.name`,
+  changed with N in the main menu). While typing, game keys are ignored. Always show names with
+  `textContent` and pass names from other players through `cleanName`.
+- Main menu: Enter = Singleplayer, M = Multiplayer (placeholder for now).
+
+## Multiplayer (planned, not built yet)
+
+- Dogfight first, max 8 players, invite link to a lobby. The host's browser runs the match,
+  the others connect to it directly (WebRTC via PeerJS, to be bundled in `lib/`).
+- NPCs in the lobby are optional and configured by the host. An NPC hunts the player nearest to it
+  and switches when another player gets closer (with a small margin, so it doesn't flip-flop).
+- Hosting: public repository + GitHub Pages; before that, a short privacy notice is needed
+  (players can see each other's IP address).
 
 ## Game modes
 
@@ -192,8 +212,9 @@ Imports only go "downward" in that list (no circular imports); nothing imports `
 
 ## Controls
 
-On the start screen: Enter = Race, O = Open World, S = Survival, A / D = switch plane. R returns to the start
-screen from anywhere.
+Main menu: Enter = Singleplayer, M = Multiplayer, N = change name. Singleplayer menu: Enter = Race,
+O = Open World, S = Survival, A / D = switch plane, Esc = back. R returns to the Singleplayer menu
+from any flight.
 WASD / arrow keys to steer, Shift or Space to boost, Ctrl or right mouse button to brake,
 F or left mouse button to fire.
 W / Arrow Up = nose down, S / Arrow Down = nose up (inverted, flight-sim style — intentional).
