@@ -7,7 +7,7 @@ import { messageEl, menuEl, skinSelect, classSelect, controlsSelect, controlsHel
 import { state, keys, pointer, forward, speedFraction, speedFactor } from './state.js';
 import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, showControls, hideControls,
   mouseLocked, lockMouse, unlockMouse, escFreesMouse, updateMouse } from './controls.js';
-import { audio, initAudio, updateAudio, beep, playMusic } from './audio.js';
+import { audio, initAudio, updateAudio, beep, playMusic, stopMusic } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
 import { ship, shipModel, SKINS, plane, setSkin, stepSkin } from './planes.js';
 import { triggerExplosion, stopAllExplosions, updateExplosions, updateSpeedLines, updateEffects } from './effects.js';
@@ -235,7 +235,7 @@ function startGame(world, survival = false, multi = false) {
   state.mode = 'countdown';
   state.countdown = CONFIG.countdown;
   showControls(); // the keyboard / mouse picture of the chosen controls, for a few seconds
-  playMusic('flight'); // seamless loop until the flight ends
+  stopMusic(CONFIG.countdown); // the menu music fades out during the countdown (flight music: at GO!)
   lockMouse(); // Mouse controls (works when started by a key press; otherwise: "Click to steer")
 }
 
@@ -590,6 +590,7 @@ function tick() {
       state.mode = 'playing';
       setMessage('GO!');
       beep(1200, 0.4, 'triangle', 0.2);
+      playMusic('flight', CONFIG.flightMusicDelay); // right after the ding, seamless loop until the end
       setTimeout(() => { if (state.mode === 'playing') setMessage(''); }, 700);
     } else {
       const n = Math.ceil(state.countdown);

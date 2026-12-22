@@ -252,7 +252,8 @@ export const CONFIG = {
   musicVolume: 0.35,       // flight music loudness at 100 % on the Music slider
   menuMusicVolume: 0.25,   // menu music loudness at 100 % on the Music slider
   menuMusicGap: 5,         // s of silence before the menu music starts again
-  musicFadeOut: 0.4,       // s a music track fades out when switching menu <-> flight
+  musicFadeOut: 0.4,       // s a music track fades out when switching (flight -> menu, Esc)
+  flightMusicDelay: 0.4,   // s after "GO!" (the ding) until the flight music starts
   crashInvulnerable: 1.5,
   fogNear: 150,
   fogFar: 1500,

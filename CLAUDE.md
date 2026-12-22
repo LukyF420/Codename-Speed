@@ -105,16 +105,18 @@ weapons.js, `packHook` in survival.js, `connectGame` / `connectMatch` in lobby.j
   hum; `beep(..., 'guns')`), Effects (everything else, incl. the lock-on / overheat / MISSILE tones),
   Music. Saved in localStorage `speed.sound`. Inputs give focus back after use, so game keys keep working.
 - Music (audio.js, `playMusic('menu' | 'flight')`), both on the Music channel, one track at a time:
-  - Flight: `music/fight_looped.mp3` in every flight mode incl. multiplayer, from the start of the
-    countdown until back in a menu, from the beginning each flight. ONE `AudioBufferSourceNode`
+  - Flight: `music/fight_looped.mp3` in every flight mode incl. multiplayer, from `flightMusicDelay`
+    (0.4 s) after "GO!" (right after the ding) until back in a menu, from the beginning each flight. ONE `AudioBufferSourceNode`
     with `loop` = a seamless, sample-exact loop; `loopStart` / `loopEnd` skip silence left at the
     edges (MP3 encoder padding in some browsers). Loudness at 100 %: `musicVolume` (0.35).
   - Menu: `music/hyperflight_racing.mp3` on every menu screen incl. the name screen + lobby. Plays
     once, then `menuMusicGap` (5 s) silence, then again from the beginning (no loop). Starts with
     the first click / key press (browsers allow no sound before; Esc doesn't count).
     Loudness: `menuMusicVolume` (0.25).
-  - Switching: the old track fades out over `musicFadeOut` (0.4 s), the new one starts when that
-    fade has ended: never two tracks at once. Files are fetched on the first click / key, decoded once.
+  - Switching: the old track fades out, the new one starts when that fade has ended: never two
+    tracks at once. Flight start: the menu music fades during the whole countdown
+    (`stopMusic(CONFIG.countdown)`), silent at "GO!". Back to a menu (also Esc during the countdown):
+    `musicFadeOut` (0.4 s; a running longer fade is cut short), then the menu track from the start. Files are fetched on the first click / key, decoded once.
   - Every new music file needs a free licence for a public game and an entry in
     `music/CREDITS.txt` + the README Credits (both tracks: CC0, credit optional, given anyway).
 
