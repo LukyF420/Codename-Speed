@@ -81,6 +81,7 @@ export function steerInput(out) {
 // to the window (the HUD draws it). Esc: the browser releases the lock (pages can't stop that).
 export const mouseLocked = () => document.pointerLockElement === document.body;
 let releasedAt = -Infinity;
+let movedAt = 0; // last mouse movement (performance.now)
 export function lockMouse() {
   if (scheme().steer !== 'mouse' || mouseLocked()) return;
   try {
@@ -103,9 +104,18 @@ document.addEventListener('pointerlockchange', () => {
     pointer.y = window.innerHeight / 2;
   } else releasedAt = performance.now();
 });
+// every frame in flight: no mouse movement for mouseReturnDelay -> the cursor glides back to the
+// middle (slowing down near it), so the plane goes back to straight flight
+export function updateMouse(dt) {
+  if (!mouseLocked() || performance.now() - movedAt < CONFIG.mouseReturnDelay * 1000) return;
+  const k = 1 - Math.exp((-3 * dt) / CONFIG.mouseReturnTime); // 95 % of the way in mouseReturnTime
+  pointer.x += (window.innerWidth / 2 - pointer.x) * k;
+  pointer.y += (window.innerHeight / 2 - pointer.y) * k;
+}
 document.addEventListener('pointerlockerror', () => {}); // refused: the player clicks in
 window.addEventListener('mousemove', (e) => {
   if (mouseLocked()) {
+    if (e.movementX || e.movementY) movedAt = performance.now();
     pointer.x = clamp(pointer.x + e.movementX, 0, window.innerWidth);
     pointer.y = clamp(pointer.y + e.movementY, 0, window.innerHeight);
   } else {

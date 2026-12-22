@@ -39,6 +39,8 @@ export const CONFIG = {
   // screen heights, sets the turn rate; above the middle = nose up
   mouseDeadZone: 0.05,     // no steering this close to the middle
   mouseFullAt: 0.6,        // full turn rate from here on
+  mouseReturnDelay: 0.2,   // s without mouse movement, then the cursor glides back to the middle
+  mouseReturnTime: 1,      // s until it is (practically) back in the middle = straight flight
   controlsShowTime: 5,     // s the controls picture is shown when a flight starts
 
   // Camera / speed feel

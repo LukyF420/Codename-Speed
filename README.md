@@ -67,7 +67,8 @@ flight starts.
 | Mouse | cursor away from the middle of the screen (above = nose up) | Shift | left click | right click |
 
 With Mouse controls the cursor stays inside the window during a flight. The first Esc frees it
-(the plane flies straight, click to steer again), the second Esc goes back to the menu.
+(the plane flies straight, click to steer again), the second Esc goes back to the menu. When the
+mouse stops moving, the steering slowly returns to straight flight.
 
 | Action | Keys |
 |--------|------|

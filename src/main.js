@@ -5,7 +5,7 @@ import { renderer, scene, camera, clamp, damp, raceGroup, openGroup } from './co
 import { messageEl, menuEl, skinSelect, classSelect, controlsSelect, controlsHelpEl, mouseHintEl } from './dom.js';
 import { state, keys, pointer, forward, speedFraction, speedFactor } from './state.js';
 import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, showControls, hideControls,
-  mouseLocked, lockMouse, unlockMouse, escFreesMouse } from './controls.js';
+  mouseLocked, lockMouse, unlockMouse, escFreesMouse, updateMouse } from './controls.js';
 import { audio, initAudio, updateAudio, beep } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
 import { ship, shipModel, SKINS, plane, setSkin, stepSkin } from './planes.js';
@@ -326,6 +326,7 @@ function updateFlight(dt) {
   }
 
   // --- steering input (keys of the chosen controls, or the mouse: controls.js) ---
+  updateMouse(dt); // (Mouse controls: no movement -> slowly back to straight flight)
   steerInput(steer);
   const yawIn = steer.yaw;
   const pitchIn = steer.pitch;

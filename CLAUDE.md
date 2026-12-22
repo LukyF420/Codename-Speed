@@ -350,6 +350,8 @@ SETTINGS panel (bottom left, every menu screen), saved in localStorage `speed.co
   releases the lock first (browser, can't be stopped): the first Esc only frees the cursor
   (`escFreesMouse`), the second leaves the flight. While released the plane flies straight and
   "Click to steer" shows. Leaving a flight releases the lock.
+- No mouse movement for `mouseReturnDelay` (0.2 s): the cursor glides back to the middle (95 % in
+  `mouseReturnTime`, 1 s), so the plane returns to straight flight; any movement stops the glide.
 - The picture (simple keyboard + mouse, the scheme's keys lit: steer yellow, boost blue, fire red,
   brake orange, with a legend) shows at the cursor while hovering the dropdown, and fades in at the
   bottom of the screen for `controlsShowTime` (5 s) when any flight starts.
