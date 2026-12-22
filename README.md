@@ -42,11 +42,13 @@ contact these services.
 
 ## Game modes (Singleplayer)
 
-| Key | Mode | Goal |
-|-----|------|------|
-| Enter | **Race** | Fly through 40 rings along a canyon track against the clock. |
-| O | **Open World** | Free flight over a 6 × 6 km city. Hunt the NPC planes. |
-| S | **Survival** | The 8 NPC planes hunt you. They get 10 % faster every minute. Survive as long as you can. |
+Pick the mode in the MODE dropdown (left of plane and speed), then press PLAY or Enter.
+
+| Mode | Goal |
+|------|------|
+| **Race** | Fly through 40 rings along a canyon track against the clock. |
+| **Open World** | Free flight over a 6 × 6 km city. Hunt the NPC planes. |
+| **Survival** | The 8 NPC planes hunt you. They get 10 % faster every minute. Survive as long as you can. |
 
 **Speed classes** (like 50cc / 100cc / 150cc): **Subsonic**, **Transonic** (× 1.4) and
 **Supersonic** (× 1.8) make every plane faster in every mode: yours, the other players' and all

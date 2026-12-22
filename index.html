@@ -174,20 +174,26 @@
       font-size: 72px; font-weight: 800; font-style: italic; letter-spacing: 10px;
     }
     #skinpick {
-      position: absolute; left: 0; right: 0; top: 68%;
-      display: flex; justify-content: center; align-items: center; gap: 14px;
+      position: absolute; left: 0; right: 0; top: 66%;
+      display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px;
       font-size: 16px; font-weight: 700; letter-spacing: 3px;
     }
     #speedpick { margin-left: 18px; }
-    #skin, #speedclasspick {
+    #modewrap { margin-right: 18px; }
+    #modewrap, #speedpick { display: flex; align-items: center; gap: 14px; }
+    #modepick, #skin, #speedclasspick {
       pointer-events: auto; cursor: pointer; min-width: 200px; padding: 6px 14px;
       font: 600 20px "Segoe UI", system-ui, sans-serif; color: #fff;
       background: rgba(10, 16, 40, 0.75); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px;
     }
-    #skin option, #speedclasspick option { background: #0b1026; }
+    #modepick option, #skin option, #speedclasspick option { background: #0b1026; }
+    #modepick { min-width: 230px; }
+    #playbox { position: absolute; left: 0; right: 0; top: 77%; }
+    #menu #playbtn { min-width: 260px; letter-spacing: 6px; }
+    #menu #playbtn:hover, #menu #playbtn:focus-visible { background: rgba(255, 210, 0, 0.16); }
     #speedclasspick { min-width: 160px; }
-    #skinstats { position: absolute; left: 0; right: 0; top: 74%; font-size: 17px; font-weight: 600; letter-spacing: 1px; white-space: pre; }
-    #menuhelp { position: absolute; left: 0; right: 0; top: 80%; font-size: 18px; line-height: 1.8; opacity: 0.9; }
+    #skinstats { position: absolute; left: 0; right: 0; top: 72%; font-size: 17px; font-weight: 600; letter-spacing: 1px; white-space: pre; }
+    #menuhelp { position: absolute; left: 0; right: 0; top: 87%; font-size: 17px; line-height: 1.7; opacity: 0.9; }
     #flightlist { position: absolute; left: 32px; top: 24px; font-size: 18px; font-weight: 700; line-height: 1.5; white-space: pre; }
     #notice { display: none; position: absolute; left: 0; right: 0; top: 26%; text-align: center; font-size: 24px; font-weight: 700; color: #ffd200; }
     #matchtime { position: absolute; left: 0; right: 0; top: 20px; text-align: center; font-size: 28px; font-weight: 800; letter-spacing: 2px; }
@@ -293,6 +299,7 @@
       </div>
       <div data-screen="single lobby">
         <div id="skinpick">
+          <span id="modewrap" data-screen="single"><label for="modepick">MODE</label> <select id="modepick"></select></span>
           <label for="skin">PLANE</label>
           <select id="skin"></select>
           <span id="speedpick" data-screen="single"><label for="speedclasspick">SPEED</label> <select id="speedclasspick"></select></span>
@@ -300,9 +307,9 @@
         <div id="skinstats"></div>
       </div>
       <div data-screen="single">
+        <div id="playbox"><button type="button" class="big" id="playbtn" data-default>PLAY</button></div>
         <div id="menuhelp">
-          <b>Enter</b> Race &nbsp;·&nbsp; <b>O</b> Open World &nbsp;·&nbsp; <b>S</b> Survival<span id="survbest"></span> &nbsp;·&nbsp; <b>Esc</b> Back<br>
-          A / D switch plane &nbsp;·&nbsp; Esc menu<br>
+          <b>Enter</b> Play &nbsp;·&nbsp; <b>A / D</b> switch plane &nbsp;·&nbsp; <b>Esc</b> Back<br>
           <span id="controlshelp"></span>
         </div>
       </div>

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { renderer, scene, camera, clamp, damp, raceGroup, openGroup } from './core.js';
-import { messageEl, menuEl, skinSelect, classSelect, controlsSelect, controlsHelpEl, mouseHintEl } from './dom.js';
+import { messageEl, menuEl, skinSelect, classSelect, controlsSelect, controlsHelpEl, mouseHintEl, modeSelect,
+  playButton } from './dom.js';
 import { state, keys, pointer, forward, speedFraction, speedFactor } from './state.js';
 import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, showControls, hideControls,
   mouseLocked, lockMouse, unlockMouse, escFreesMouse, updateMouse } from './controls.js';
@@ -35,9 +36,6 @@ window.addEventListener('keydown', (e) => {
     if (!state.multi) restart();
     else leaveFlight();
   }
-  const startRace = e.code === 'Enter' || e.code === 'NumpadEnter';
-  const startOpen = e.code === 'KeyO';
-  const startSurvival = e.code === 'KeyS' && !e.ctrlKey;
   const inSingleMenu = state.mode === 'ready' && state.menu === 'single';
   if (inSingleMenu || (state.mode === 'ready' && state.menu === 'lobby')) {
     // A/D or Left/Right switch the plane. preventDefault so a focused
@@ -45,17 +43,10 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyA' || e.code === 'ArrowLeft') { stepSkin(-1); e.preventDefault(); }
     if (e.code === 'KeyD' || e.code === 'ArrowRight') { stepSkin(1); e.preventDefault(); }
   }
-  // a focused speed dropdown must not jump to an entry by its first letter (S = start Survival)
-  if (e.target === classSelect && e.key.length === 1) e.preventDefault();
-  // a focused controls dropdown only changes with the mouse (keys stay game keys)
-  if (e.target === controlsSelect && (e.key.length === 1 || e.code.startsWith('Arrow'))) e.preventDefault();
-  if ((startRace || startOpen || startSurvival) && inSingleMenu && !e.repeat) {
-    e.preventDefault(); // (S: a focused dropdown would otherwise jump to "Stingray")
-    // a key press counts as a user gesture, so audio may start here
-    initAudio();
-    if (audio && audio.ctx.state === 'suspended') audio.ctx.resume();
-    startGame(startRace ? 'race' : 'open', startSurvival);
-  }
+  // focused speed / mode / controls dropdowns only change with the mouse (keys stay game keys;
+  // Enter = PLAY is handled by menuKey)
+  if ([skinSelect, classSelect, modeSelect, controlsSelect].includes(e.target) &&
+    (e.key.length === 1 || e.code.startsWith('Arrow'))) e.preventDefault();
   if (e.code === 'Space') e.preventDefault();
   if (e.code === 'Tab' && state.mode !== 'ready') e.preventDefault(); // Dogfight: hold for the ranking
   // Ctrl = air brake (Arrow-Keys): stop Ctrl+A / S / D (select all / save / bookmark) from reaching
@@ -147,6 +138,28 @@ function setSpeedClass(index) {
 }
 classSelect.addEventListener('change', () => setSpeedClass(Number(classSelect.value)));
 
+// ============================================================================
+// Singleplayer mode (dropdown, localStorage 'speed.mode') + PLAY (Enter presses it: data-default)
+// ============================================================================
+const MODES = [['race', 'Race'], ['open', 'Open World'], ['survival', 'Survival']];
+for (const [id, name] of MODES) modeSelect.add(new Option(name, id));
+try {
+  const saved = localStorage.getItem('speed.mode');
+  if (MODES.some(([id]) => id === saved)) modeSelect.value = saved;
+} catch { /* storage blocked */ }
+modeSelect.addEventListener('change', () => {
+  try { localStorage.setItem('speed.mode', modeSelect.value); } catch { /* storage blocked */ }
+  modeSelect.blur(); // keys go back to the game
+});
+playButton.addEventListener('click', () => {
+  if (state.mode !== 'ready' || state.menu !== 'single') return;
+  // a click / key press counts as a user gesture, so audio may start here
+  initAudio();
+  if (audio && audio.ctx.state === 'suspended') audio.ctx.resume();
+  const mode = modeSelect.value;
+  startGame(mode === 'race' ? 'race' : 'open', mode === 'survival');
+});
+
 // Back to the start screen (the city in the background, the camera circles it: updateCamera)
 function restart() {
   state.mode = 'ready';
@@ -191,6 +204,7 @@ function startGame(world, survival = false, multi = false) {
   menuEl.style.display = 'none';
   skinSelect.blur(); // W/S/arrows must not change the dropdowns during flight
   classSelect.blur();
+  document.activeElement?.blur?.(); // (also PLAY / the mode dropdown)
   shipModel.rotation.y = 0; // undo the menu spin
   setWorld(world);
   state.kills = 0;

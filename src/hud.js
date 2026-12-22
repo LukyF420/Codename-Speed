@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { camera, clamp } from './core.js';
 import { speedEl, ringsEl, timeEl, boostEl, boostBarEl, messageEl, statsEl, warningEl, skinSelect, killsEl, killsValEl, weaponEl, rewardEl, brakeEl, xhair, xctx,
-  survivalEl, survTimeEl, survLevelEl, healthBarEl, healthFillEl, missileEl, hurtEl, survBestEl, speedClassEl,
+  survivalEl, survTimeEl, survLevelEl, healthBarEl, healthFillEl, missileEl, hurtEl, modeSelect, speedClassEl,
   healEl, healTextEl } from './dom.js';
 import { state, hitMarker, forward, pointer } from './state.js';
 import { rings, wallDistance, ceilingDistance } from './world.js';
@@ -18,9 +18,10 @@ import { enemyRockets, missileIncoming, healthPacks, boostPacks, fullHealth } fr
 // m:ss
 export const formatTime = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
-// best Survival time in the menu help line
+// best Survival time: shown in the Survival entry of the mode dropdown
 export function setSurvivalBest(sec) {
-  survBestEl.textContent = sec > 0 ? ` (best ${formatTime(sec)})` : '';
+  const option = [...modeSelect.options].find((o) => o.value === 'survival');
+  if (option) option.textContent = sec > 0 ? `Survival · best ${formatTime(sec)}` : 'Survival';
 }
 
 // plane dropdown: filled from SKINS; locked gold planes are greyed out and say how to earn them

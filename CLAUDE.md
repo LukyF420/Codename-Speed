@@ -89,6 +89,10 @@ weapons.js, `packHook` in survival.js, `connectGame` / `connectMatch` in lobby.j
   changed with N in the main menu). While typing, game keys are ignored. Always show names with
   `textContent` and pass names from other players through `cleanName`.
 - Main menu: Enter = Singleplayer, M = Multiplayer. Enter presses a screen's `data-default` button.
+- Singleplayer screen: one centered row MODE / PLANE / SPEED dropdowns (MODE + SPEED only there, the
+  lobby shows PLANE only), the plane stats, a big PLAY button (`data-default`, so Enter = PLAY), the
+  help lines. MODE: Race / Open World / Survival, saved in localStorage `speed.mode`; the Survival
+  entry shows the best time of the chosen speed class ("Survival · best 1:17"). No O / S keys.
 - Background (every menu screen): the Open World city, the camera flies a slow circle just inside
   the world border (`menuOrbit*` in `CONFIG`: 2750 m out, 260 m up, 4 min per lap), always looking
   at the center; the normal fog stays, so the center fades into it. The chosen plane spins in front
@@ -183,15 +187,15 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
   every speed in every mode: own cruise + boost (so the brake speed too), Open World NPCs, Survival
   hunters + their rockets, Dogfight NPCs (on top of their level). Turn rates and weapons stay the
   same, so turns get wider (Arrow at cruise: 94 / 131 / 169 m radius; braking 42 / 59 / 76 m).
-  Singleplayer: SPEED dropdown next to the plane in the Singleplayer menu (or C), saved in
+  Singleplayer: SPEED dropdown next to the plane in the Singleplayer menu, saved in
   localStorage `speed.class`. Multiplayer: the
   host picks it in the lobby (`lobby.speed`, SPEED dropdown), can't change while a flight runs; a
   new lobby starts with the host's Singleplayer class. Shown under the speed in the HUD.
 - Crash checks run along the whole way since the last frame, at most `crashStep` (4 m) apart, and
   ramming uses the closest point of that way (fast planes move ~10 m per frame; sky bridges are 9 m).
-- **Race** (Enter): fly through 40 rings along a canyon track against the clock. A crash respawns
+- **Race**: fly through 40 rings along a canyon track against the clock. A crash respawns
   you at the last ring.
-- **Open World** (O): free flight over a 6 × 6 km city. A glowing world border (4 walls + a ceiling
+- **Open World**: free flight over a 6 × 6 km city. A glowing world border (4 walls + a ceiling
   at 450 m) surrounds the map; touching it is deadly. A crash respawns you above Times Square.
   The "WORLD BORDER" warning and the ceiling glow start 50 m away (`borderWarnDistance`); the walls
   already start glowing brighter from 200 m (`borderGlowDistance`).
@@ -209,7 +213,7 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
     fly under them, touching one is a crash.
   - Every obstacle is a box turned around the vertical axis (bridges also have a bottom height);
     all collision / line-of-sight / laser / NPC path checks go through `ObstacleGrid` (core.js).
-- **Survival** (S): Open World map, the 8 NPC planes hunt you; survive as long as possible.
+- **Survival**: Open World map, the 8 NPC planes hunt you; survive as long as possible.
   See the Survival section.
 - Every crash (pillar, building, ground, border) makes the ship explode, then it respawns after
   about 1 s with a short blinking safe period (not in Survival: there a crash ends the run).
@@ -295,7 +299,7 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
   gets a red square with its distance for 3 s. It is marked again only after it was out of view
   for 2 s (or respawned). Values: `npcMarkTime`, `npcSpotRange`, `npcUnseenReset`.
 
-## Survival (S)
+## Survival
 
 - 100 HP (red bar above the boost bar). No healing over time: only health packs. Hits flash the
   screen edges red.
@@ -307,7 +311,7 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
   green square + distance on screen, green edge arrow off screen (any distance). Any crash (building, ground, border, ramming a hunter) or 0 HP = game over:
   "SURVIVED m:ss · kills · best". Best time per speed class saved in localStorage
   (`speed.survivalBest` for Subsonic, `speed.survivalBest.<class id>` for the others), shown in the
-  menu for the chosen class.
+  Survival entry of the MODE dropdown for the chosen class.
 - Hunters spawn ≥ 1.5 km away near the map edge (also after being shot down, 5 s later). They chase
   with a lead, turn slower than you, look 2 s ahead and pull up for buildings / ground / border,
   break off attack runs closer than 120 m (instead of ramming). A hunter that still flies into
@@ -325,8 +329,8 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
 
 ## Controls
 
-Main menu: Enter = Singleplayer, M = Multiplayer, N = change name. Singleplayer menu: Enter = Race,
-O = Open World, S = Survival, A / D = switch plane, Esc = back (speed class: dropdown only).
+Main menu: Enter = Singleplayer, M = Multiplayer, N = change name. Singleplayer menu: Enter = PLAY
+(the mode chosen in the MODE dropdown), A / D = switch plane, Esc = back (mode / speed: dropdowns only).
 Esc returns to the Singleplayer menu from any flight.
 
 Flight controls (controls.js, `SCHEMES`): chosen in the CONTROLS dropdown at the top of the
