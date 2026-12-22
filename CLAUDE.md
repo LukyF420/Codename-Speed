@@ -130,7 +130,7 @@ Dogfight (built, `state.dogfight`, dogfight.js; values: Dogfight block in `CONFI
 - Others' shots are only drawn: the FIRING flag in the plane state (guns: tracers at their rate,
   laser: beam), rockets as a `rocket` message (homing on its target on every screen; the target
   gets the "MISSILE" warning). They hit nothing on your screen.
-- Boost + health packs are shared: an own pickup (`pack`) is shown at once and sent to the host,
+- Boost + health packs are shared (incl. the extra boost packs for 4+ players): an own pickup (`pack`) is shown at once and sent to the host,
   who keeps the return times and tells the others (late joiners get `packs`).
 - Time runs on the host (also while its tab is hidden: setInterval). At the end, or when the
   host presses R twice, everyone sees the final ranking for 8 s, then all are back in the lobby.
@@ -185,7 +185,11 @@ Planned, not built yet:
   beside a pack are narrowed so every wall stays 25 m away (`boostPackClear`).
   Pickup fills the boost bar, ends the lockout, blue glow on the bar; not used at a full bar.
   Back after 30 s. Blue square + "BOOST" distance on screen within 1500 m, no edge arrows.
+  Multiplayer: 6 more spots ~1 km from the center (3 opposite pairs, 15° off the boulevards);
+  one pair is in use from 4 players in the flight on, the next from 6, the last from 8
+  (`boostPackExtra`; `p.on` = in use). They are part of the city in every mode, only hidden.
   Values: `boostPack*` in `CONFIG`.
+- A kill (Open World, Survival, Dogfight) fills the boost bar like a boost pack (`fillBoost`).
 - Air brake (Ctrl or right mouse button, held): slows to `brakeFactor` (45 %) of the plane's cruise
   speed — below every NPC's speed, so you can sit behind a target. Brake wins over boost (no boost
   energy used). The right mouse button exists because browsers never let a page block Ctrl+W
@@ -213,6 +217,9 @@ Planned, not built yet:
   not behind a building pulls the crosshair onto it (~0.15 s slide); guns lead moving targets, the
   laser beam bends from the nose toward it. The plane's direction never changes. No target in the
   zone = the crosshair slides back to the middle. Values: `aimAssist*` in `CONFIG`.
+- Machine guns (Arrow, Twin) overheat like the laser: 3 s of firing, then locked until cooled
+  down (2.5 s, a little longer than the laser's 2 s). Heat in the weapon line + an arc around the
+  crosshair. Rockets don't overheat. (Survival hunters' guns don't overheat.)
 - Rockets: lock = NPC within 700 m inside a 5° cone for 1.5 s (cone doubles once locked).
   Locked rockets home in; unlocked ones fly straight.
 - Laser: instant hit, 450 m range, 90 dmg/s, overheats after 3 s, ~2 s cool-down. The beam has

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { scene, clamp, damp, sparkTex, paint, openGroup } from './core.js';
-import { state, forward } from './state.js';
+import { state, forward, fillBoost } from './state.js';
 import { beep } from './audio.js';
 import { buildings, cityGrid, worldHalf, wallDistance, healthPackSpots, boostPackSpots } from './world.js';
 import { ship, plane } from './planes.js';
@@ -85,14 +85,15 @@ function makePack(spot, color, symbol) {
   group.scale.setScalar(CONFIG.healthPackScale);
   group.visible = false;
   openGroup.add(group);
-  return { pos: spot, group, active: false, respawnIn: 0 };
+  // on: in use in this flight (multiplayer extra boost packs only with enough players)
+  return { pos: spot, group, active: false, respawnIn: 0, on: true };
 }
 
 function resetPackList(list, show) {
   for (const p of list) {
     p.active = show;
     p.respawnIn = 0;
-    p.group.visible = show;
+    p.group.visible = show && p.on;
   }
 }
 
@@ -137,7 +138,7 @@ export function setPack(kind, index, back) {
   const p = (kind === 'health' ? healthPacks : boostPacks)[index];
   if (!p) return;
   p.active = back <= 0;
-  p.group.visible = p.active;
+  p.group.visible = p.active && p.on;
   p.respawnIn = back;
 }
 
@@ -181,14 +182,24 @@ export function resetBoostPacks(show) {
   state.boostFlash = 0;
 }
 
+// how many boost packs are in use: the first boostPackCount, plus the multiplayer extras
+// (2 per CONFIG.boostPackExtra player count reached)
+let packsInUse = boostPacks.length;
+export function setBoostPackCount(n) {
+  if (n === packsInUse) return;
+  packsInUse = n;
+  boostPacks.forEach((p, i) => {
+    p.on = i < n;
+    p.group.visible = p.active && p.on;
+  });
+}
+
 // per frame in Open World and Survival
 export function updateBoostPacks(dt) {
   state.boostFlash = Math.max(0, state.boostFlash - dt * 1.5);
   boostPacks.forEach((p, i) => {
-    if (!packTouched(p, dt) || state.boost >= 1) return; // full bar: leave it there
-    state.boost = 1;
-    state.boostLock = 0;
-    state.boostFlash = 1;
+    if (!p.on || !packTouched(p, dt) || state.boost >= 1) return; // full bar: leave it there
+    fillBoost();
     usePack(p, CONFIG.boostPackRespawn);
     if (packHook.taken) packHook.taken('boost', i);
     [392, 523, 784, 1175].forEach((f, k) => setTimeout(() => beep(f, 0.12, 'sawtooth', 0.08), k * 50));

@@ -369,11 +369,29 @@ export function updateWeapons(dt) {
   updateAim(p, dt); // sets aimPoint (crosshair): straight ahead, or on the assist target
   weapon.cooldown = Math.max(0, weapon.cooldown - dt);
   const guns = p.weapon === 'gun' || p.weapon === 'twin';
+  const laser = p.weapon === 'laser';
+  // guns + laser heat up while firing and cool down otherwise; overheated = locked out until
+  // cooled to 0 (guns: a little longer than the laser). Rockets don't overheat.
+  const shooting = (guns || laser) && trigger && !weapon.overheated;
+  if (shooting) {
+    weapon.heat += dt / (laser ? CONFIG.laserHeatTime : CONFIG.gunHeatTime);
+    if (weapon.heat >= 1) {
+      weapon.heat = 1;
+      weapon.overheated = true;
+      beep(140, 0.4, 'square', 0.08);
+    }
+  } else {
+    weapon.heat -= dt / (laser ? CONFIG.laserCoolTime : CONFIG.gunCoolTime);
+    if (weapon.heat <= 0) {
+      weapon.heat = 0;
+      weapon.overheated = false;
+    }
+  }
   // Dogfight: firing ends the protection after a respawn
-  if (trigger && state.dogfight && (guns || p.weapon === 'rocket' || !weapon.overheated)) state.invulnerable = 0;
+  if (state.dogfight && (shooting || (trigger && p.weapon === 'rocket'))) state.invulnerable = 0;
 
   if (guns) {
-    if (trigger && weapon.cooldown === 0) {
+    if (shooting && weapon.cooldown === 0) {
       weapon.cooldown = p.weapon === 'gun' ? CONFIG.gunInterval : CONFIG.twinInterval;
       // gold planes: every other volley is white-gold, so the stream sparkles
       const color = p.fx.tracer2 && weapon.volleys++ % 2 ? p.fx.tracer2 : p.tracer;
@@ -401,24 +419,9 @@ export function updateWeapons(dt) {
     resetLock();
   }
 
-  // laser: heat up while firing, cool down otherwise; overheated = locked out until cooled to 0
-  const laserOn = p.weapon === 'laser' && trigger && !weapon.overheated;
-  if (laserOn) {
-    weapon.heat += dt / CONFIG.laserHeatTime;
-    if (weapon.heat >= 1) {
-      weapon.heat = 1;
-      weapon.overheated = true;
-      beep(140, 0.4, 'square', 0.08);
-    }
-  } else {
-    weapon.heat -= dt / CONFIG.laserCoolTime;
-    if (weapon.heat <= 0) {
-      weapon.heat = 0;
-      weapon.overheated = false;
-    }
-  }
+  const laserOn = laser && shooting;
   weapon.laserOnTarget = false;
-  if (p.weapon === 'laser' && state.exploding === 0 && state.mode !== 'ready') {
+  if (laser && state.exploding === 0 && state.mode !== 'ready') {
     muzzleToWorld(p.muzzles[0], muzzleWorld);
     laserDir.subVectors(aimPoint, muzzleWorld).normalize(); // = forward, unless aim assist is on a target
     const res = laserCast(muzzleWorld, laserDir, CONFIG.laserRange);
@@ -448,7 +451,7 @@ export function updateWeapons(dt) {
   laserFlash.visible = laserGroup.visible;
   if (!laserGroup.visible) laserImpact.visible = false;
   setLaserSound(laserGroup.visible);
-  state.firing = laserGroup.visible || (guns && trigger); // the others see it (players.js)
+  state.firing = laserGroup.visible || (guns && shooting); // the others see it (players.js)
 
   updateBullets(dt);
   updateRockets(dt);

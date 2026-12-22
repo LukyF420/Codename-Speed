@@ -24,6 +24,7 @@ The host chooses the match:
   the most kills wins. Shot down = back after 3 s, far away from the others, with 2 s of
   protection (firing ends it). A crash right after being hit counts as the hitter's kill;
   ramming someone blows up both. Boost and health packs are shared. Hold **Tab** for the ranking.
+- With 4, 6 and 8 players in a flight, 2 more boost packs appear each time.
 - **Fly together:** no weapons, just flying over the city.
 
 R goes back to the lobby (as the host: press it twice; in a Dogfight this shows the final
@@ -73,7 +74,8 @@ Arrow), or get 10 / 15 / 20 kills in one Open World flight (Gold Twin / Stingray
 - **Free flight:** loops, auto-level when you let go, boost with a 3 s lockout when the
   bar runs empty, air brake for lining up shots.
 - **Weapons:** aim assist for guns and laser (the crosshair slides onto targets, your plane
-  keeps its course), lock-on rockets.
+  keeps its course), lock-on rockets. Machine guns and laser overheat. Every kill fills your
+  boost bar.
 - **The city:** districts with streets at different angles, buildings rising toward a
   "Times Square" centre with glowing billboards, sky bridges you can fly under, and a
   deadly glowing world border.

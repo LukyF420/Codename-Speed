@@ -371,9 +371,20 @@ export let cityGrid = null; // lookup grid over `buildings`
     const [x, z] = alongU ? toWorld(a, midAlong, midSide) : toWorld(a, midSide, midAlong);
     return { x, z, gap, overlap: hi - lo, aSize: 2 * aAlong, bSize: 2 * bAlong };
   };
+  // the 8 normal spots on a ring, then the multiplayer extras: pairs on opposite sides,
+  // the pairs 60° apart (15° off the boulevards)
+  const targets = [];
   for (let k = 0; k < CONFIG.boostPackCount; k++) {
     const a = ((k + 0.5) / CONFIG.boostPackCount) * Math.PI * 2;
-    const tx = Math.cos(a) * CONFIG.boostPackRadius, tz = Math.sin(a) * CONFIG.boostPackRadius;
+    targets.push([Math.cos(a) * CONFIG.boostPackRadius, Math.sin(a) * CONFIG.boostPackRadius]);
+  }
+  CONFIG.boostPackExtra.forEach((_, k) => {
+    for (const half of [0, Math.PI]) {
+      const a = THREE.MathUtils.degToRad(15 + k * 60) + half;
+      targets.push([Math.cos(a) * CONFIG.boostPackExtraRadius, Math.sin(a) * CONFIG.boostPackExtraRadius]);
+    }
+  });
+  for (const [tx, tz] of targets) {
     let best = null;
     for (const bl of blocks) {
       if (!inBlock(bl, tx, tz, -400)) continue;

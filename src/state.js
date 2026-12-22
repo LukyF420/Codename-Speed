@@ -42,6 +42,13 @@ export const state = {
   level: 1,        // hunters' speed level (one per minute)
 };
 
+// full boost bar, lockout over, blue glow on the bar (boost pack, or a kill)
+export function fillBoost() {
+  state.boost = 1;
+  state.boostLock = 0;
+  state.boostFlash = 1;
+}
+
 // keys currently held (see main.js input)
 export const keys = new Set();
 

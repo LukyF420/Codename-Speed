@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import { V } from './core.js';
 import { messageEl, matchTimeEl, killFeedEl, scoreboardEl, scoreHeadEl, scoreRowsEl, scoreNoteEl } from './dom.js';
-import { state, keys, hitMarker } from './state.js';
+import { state, keys, hitMarker, fillBoost } from './state.js';
 import { beep } from './audio.js';
 import { openSpawn } from './world.js';
 import { ship } from './planes.js';
@@ -227,6 +227,7 @@ function guestMessage(msg) {
     const text = by >= 0 ? `${nameOf(by)}  ✈  ${victim}` : how === 'ram' ? `${victim} rammed` : `${victim} crashed`;
     addFeed(text, by === lobby.me || msg.to === lobby.me);
     if (by === lobby.me) {
+      fillBoost(); // a kill fills the boost bar
       hitMarker.kill = 0.4;
       beep(60, 0.6, 'sawtooth', 0.2);
     }

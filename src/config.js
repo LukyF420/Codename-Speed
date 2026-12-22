@@ -119,6 +119,8 @@ export const CONFIG = {
   laserBeamRadius: 3,      // m of extra hit width around the beam (on top of npcHitRadius) ≈ the visible glow
   laserHeatTime: 3,        // s of firing until overheated
   laserCoolTime: 2,        // s from full heat back to zero
+  gunHeatTime: 3,          // machine guns (Arrow, Twin): s of firing until overheated ...
+  gunCoolTime: 2.5,        // ... s from full heat back to zero (overheated = no firing until then)
 
   // NPC planes (open world, harmless)
   npcHealth: 100,
@@ -145,6 +147,9 @@ export const CONFIG = {
   boostPackRespawn: 30,    // s until a used pack comes back
   boostPackMarkRange: 1500, // m: blue marker on screen within this distance
   boostPackClear: 25,      // m: buildings beside a boost pack are narrowed to keep this distance
+  // Multiplayer: 2 more boost packs from each of these player counts (in the flight) on
+  boostPackExtra: [4, 6, 8],
+  boostPackExtraRadius: 1000, // m from the center; each pair sits on opposite sides
   healthPackRespawn: 60,   // s until a used pack comes back
   healthPackClear: 200,    // m: no buildings within this square around a pack
   survivalSpeedStep: 0.1,  // hunters get this much faster every minute (+10 %)

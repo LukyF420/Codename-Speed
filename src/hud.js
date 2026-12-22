@@ -76,7 +76,7 @@ export function updateHud() {
   let status = '';
   if (p.weapon === 'rocket') {
     status = weapon.locked ? ' · LOCKED' : weapon.cooldown > 0 ? ' · RELOADING' : '';
-  } else if (p.weapon === 'laser') {
+  } else { // guns + laser overheat
     status = weapon.overheated ? ' · OVERHEATED' : ` · HEAT ${Math.round(weapon.heat * 100)}%`;
   }
   weaponEl.textContent = `[F] ${p.weaponName.toUpperCase()}${status}`;
@@ -256,7 +256,7 @@ export function drawCrosshair(dt) {
     xctx.font = '12px "Segoe UI", sans-serif';
     xctx.textAlign = 'center';
     for (const p of boostPacks) {
-      if (!p.active) continue;
+      if (!p.active || !p.on) continue;
       const d = p.pos.distanceTo(camera.position);
       if (d > CONFIG.boostPackMarkRange) continue;
       const s = toScreen(p.pos, screenB);
@@ -355,13 +355,17 @@ export function drawCrosshair(dt) {
     ring(x, y, 14);
     xctx.lineWidth = 2;
     xctx.beginPath(); xctx.arc(x, y, 2, 0, Math.PI * 2); xctx.fill();
-    if (weapon.heat > 0) {
-      const col = weapon.overheated ? '#ff3355' : weapon.heat > 0.7 ? '#ff9a3a' : p.color;
-      xctx.strokeStyle = col;
-      xctx.shadowColor = col;
-      xctx.lineWidth = 4;
-      ring(x, y, 22, -Math.PI / 2, -Math.PI / 2 + weapon.heat * Math.PI * 2);
-    }
+  }
+
+  // heat arc around the crosshair (guns + laser)
+  if (p.weapon !== 'rocket' && weapon.heat > 0) {
+    const col = weapon.overheated ? '#ff3355' : weapon.heat > 0.7 ? '#ff9a3a' : p.color;
+    xctx.strokeStyle = col;
+    xctx.shadowColor = col;
+    xctx.lineWidth = 4;
+    const r = p.weapon === 'laser' ? 22 : p.weapon === 'twin' ? 32 : 26; // outside the crosshair
+    ring(x, y, r, -Math.PI / 2, -Math.PI / 2 + weapon.heat * Math.PI * 2);
+    xctx.lineWidth = 2;
   }
 
   // hit marker (white), bigger + red on a kill

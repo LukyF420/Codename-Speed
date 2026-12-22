@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { camera, mulberry32, clamp, damp, openGroup, V } from './core.js';
-import { state, hitMarker } from './state.js';
+import { state, hitMarker, fillBoost } from './state.js';
 import { beep } from './audio.js';
 import { cityGrid } from './world.js';
 import { SKINS } from './planes.js';
@@ -251,6 +251,7 @@ export function destroyNpc(npc) {
   npc.root.visible = false;
   triggerExplosion(npc.pos, npc.vel);
   state.kills++;
+  fillBoost(); // a kill fills the boost bar
   hitMarker.kill = 0.4;
   beep(60, 0.6, 'sawtooth', 0.2);
 }

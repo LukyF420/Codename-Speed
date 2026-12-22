@@ -16,7 +16,7 @@ import { showScreen, menuKey } from './menu.js';
 import { lobby, updateLobby, connectGame, leaveFlight, mySlot } from './lobby.js';
 import { others, updatePlayers, resetPlayers, playerSpawn, countJump } from './players.js';
 import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoostPacks, updateBoostPacks,
-  showHealthPacks, fullHealth } from './survival.js';
+  showHealthPacks, fullHealth, setBoostPackCount } from './survival.js';
 import { dogfightHooks, beginDogfight, stopDogfight, updateDogfight, reportCrash, respawnPoint } from './dogfight.js';
 
 // ============================================================================
@@ -470,6 +470,14 @@ function updateCamera(dt) {
 // ============================================================================
 const clock = new THREE.Clock();
 
+// boost packs in use: the normal ones; in multiplayer 2 more per CONFIG.boostPackExtra player
+// count the flight has reached (everyone in the flight counts the same lobby list)
+function boostPacksInUse() {
+  if (!state.multi) return CONFIG.boostPackCount;
+  const flying = lobby.players.filter((p) => p.flying).length;
+  return CONFIG.boostPackCount + 2 * CONFIG.boostPackExtra.filter((n) => flying >= n).length;
+}
+
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
 
@@ -491,6 +499,7 @@ function tick() {
     updateFlight(dt); // keep flying after the finish, timer stopped
   }
 
+  setBoostPackCount(boostPacksInUse());
   if (state.world === 'open') updateBoostPacks(dt);
   if (state.survival) {
     updateHunters(dt);
