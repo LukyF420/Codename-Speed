@@ -27,8 +27,8 @@ The host chooses the match:
   The other planes aren't shown all the time: they get a marker for a few seconds when they come
   into view.
 - **NPC planes** (Dogfight, optional): the host adds 0–8 and picks easy, normal or hard. Each one
-  hunts the player nearest to it. Shooting one down counts like a player kill; being shot down by
-  one counts as a death.
+  hunts the player nearest to it and gets a random name. Shooting one down counts like a player
+  kill. NPCs are in the ranking with their own kills and deaths, but only a player can win.
 - With 4, 6 and 8 players in a flight, 2 more boost packs appear each time.
 - **Fly together:** no weapons, just flying over the city.
 

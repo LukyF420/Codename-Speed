@@ -177,6 +177,8 @@ Dogfight (built, `state.dogfight`, dogfight.js; values: Dogfight block in `CONFI
 Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONFIG`):
 - Optional, set by the host in the lobby: 0-8 (default 0), easy / normal / hard; Dogfight only,
   can't change while a flight runs. Types in turn: Arrow, Twin, Stingray, Halo, Arrow, ...
+- Names: the host picks them at random from `CONFIG.npcNames` (10 names) at every flight start,
+  none twice (`lobby.npcs.names`: indices, sent with the lobby state, so late joiners get them).
 - The host's game flies them with the Survival hunter AI (`flyHunter`: chase with a lead, dodge
   buildings, break off attack runs). Each hunts the nearest player in the air (also protected
   ones; it only fires at players that can be hit) and switches only when another one is 10 %
@@ -192,8 +194,12 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
   damage goes to the host as `hurt`.
 - Your hits on NPCs: your screen decides (`hit` with `npc`), the host keeps their health. They
   take the same `dogfightDamage` share as players. **An NPC kill counts like a player kill**
-  (score, boost refill). Shot down by an NPC = a death without a kill for anyone. Ramming an
-  NPC blows up both (no kill); a crash within 5 s of a player's hit = that player's kill.
+  (score, boost refill). Ramming an NPC blows up both (no kill); a crash within 5 s of a player's
+  hit = that player's kill.
+- NPC scores: the host also keeps each NPC's kills and deaths (sent in `score` as `npcs`). An NPC
+  gets the kill when it shoots a player down, or when the player crashes within 5 s of its hit
+  (a player's hit comes first). NPCs are in the ranking (red name + "NPC" tag) and ranked like
+  players, but **only a player can win**: the header names the best player even if an NPC is ahead.
 - HUD: NPC view markers (red square + distance), red edge arrows for NPCs hunting you within
   800 m, orange for their rockets at you, "MISSILE" warning.
 

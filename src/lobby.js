@@ -29,7 +29,7 @@ export const lobby = {
   me: HOST_ID,                   // own player id
   players: [],                   // { id, name, skin, slot, flying }, host first. slot 0-7: color + start place
   flight: false,                 // a flight is running (single players may still sit in the lobby)
-  npcs: { count: 0, level: 'normal' },
+  npcs: { count: 0, level: 'normal', names: [] }, // names: indices into CONFIG.npcNames (per flight)
   match: { dogfight: true, minutes: CONFIG.dogfightDefault }, // dogfight false = fly together. minutes 0 = no limit
   speed: 0,                      // speed class for everyone (index in CONFIG.speedClasses)
 };
@@ -146,10 +146,22 @@ function exitLobby(screen, reason = '') {
 // ============================================================================
 const validSkin = (id) => (SKINS.some((s) => s.id === id) ? id : SKINS[0].id);
 const validName = (text) => cleanName(typeof text === 'string' ? text.slice(0, 200) : '') || 'Pilot';
+const validNames = (list) => (Array.isArray(list) ? list.slice(0, CONFIG.lobbyNpcMax) : [])
+  .filter((i, at, all) => Number.isInteger(i) && i >= 0 && i < CONFIG.npcNames.length && all.indexOf(i) === at);
 const validNpcs = (n) => ({
   count: Number.isInteger(n?.count) ? Math.min(Math.max(n.count, 0), CONFIG.lobbyNpcMax) : 0,
   level: CONFIG.lobbyNpcLevels.includes(n?.level) ? n.level : 'normal',
+  names: validNames(n?.names),
 });
+// host, at the start of a flight: the NPCs' names at random, none twice
+function pickNpcNames() {
+  const all = CONFIG.npcNames.map((_, i) => i);
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [all[i], all[j]] = [all[j], all[i]];
+  }
+  lobby.npcs.names = all.slice(0, lobby.npcs.count);
+}
 
 const validSpeed = (n) => (Number.isInteger(n) && n >= 0 && n < CONFIG.speedClasses.length ? n : 0);
 const validSlot = (n) => (Number.isInteger(n) && n >= 0 && n < CONFIG.lobbyMaxPlayers ? n : 0);
@@ -235,6 +247,7 @@ startBtn.addEventListener('click', () => {
   if (lobby.role === 'host' && !lobby.flight) {
     lobby.flight = true;
     for (const p of lobby.players) p.flying = true;
+    pickNpcNames();
     broadcast();
     game.start();
   } else if (lobby.role === 'guest' && lobby.flight) {

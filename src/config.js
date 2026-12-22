@@ -201,7 +201,7 @@ export const CONFIG = {
   edgeArrowRange: 800,     // m: off-screen hunters closer than this get a red arrow at the screen edge
 
   // Multiplayer
-  netVersion: 5,           // raise it whenever the messages between players change
+  netVersion: 6,           // raise it whenever the messages between players change
   netPing: 2,              // s between two "still here" messages
   netTimeout: 12,          // s without any message = connection lost
   netJoinTimeout: 20,      // s to reach the host before giving up
@@ -213,6 +213,9 @@ export const CONFIG = {
   lobbyMaxPlayers: 8,      // including the host
   lobbyNpcMax: 8,
   lobbyNpcLevels: ['easy', 'normal', 'hard'],
+  // Dogfight NPC names: the host picks them at random for each flight, no name twice
+  npcNames: ['Fotzblitz', 'Cockspeed', 'Dickdrift', 'Quickshit', 'Shaftshift', 'Messerschwanz', 'Thrustnut',
+    'Dickdash', 'Ballspeed', 'Nutjet'],
 
   // Dogfight (multiplayer): the shooter's own game decides hits, the host keeps health + score
   dogfightLengths: [3, 5, 10, 0], // minutes the host can choose (0 = no limit)

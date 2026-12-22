@@ -34,6 +34,7 @@ const isNpcNo = (n) => Number.isInteger(n) && n >= 0 && n < CONFIG.lobbyNpcMax;
 // ============================================================================
 const view = {
   scores: new Map(), // id -> { kills, deaths }
+  npcScores: new Map(), // NPC number -> { kills, deaths }
   endsAt: 0,         // time is up at this moment (ms, own clock); 0 = no limit
   over: false,
   overAt: 0,
@@ -52,7 +53,8 @@ let lastSend = 0;
 // Host: health, score, time, packs
 // ============================================================================
 const host = {
-  players: new Map(), // id -> { hp, kills, deaths, deadUntil, lastHitBy, lastHitAt }
+  players: new Map(), // id -> { hp, kills, deaths, deadUntil, lastHitBy, lastHitAt, lastNpc, lastNpcAt }
+  npcs: new Map(),    // NPC number -> { kills, deaths }
   endsAt: 0, over: false, overAt: 0, timer: 0,
   packs: { health: [], boost: [] }, // ms when a taken pack is back (0 = there)
 };
@@ -60,9 +62,15 @@ const host = {
 function record(id) {
   if (!inLobby(id)) return null;
   if (!host.players.has(id)) {
-    host.players.set(id, { hp: fullHealth(), kills: 0, deaths: 0, deadUntil: 0, lastHitBy: -1, lastHitAt: 0 });
+    host.players.set(id, { hp: fullHealth(), kills: 0, deaths: 0, deadUntil: 0, lastHitBy: -1, lastHitAt: 0,
+      lastNpc: -1, lastNpcAt: 0 });
   }
   return host.players.get(id);
+}
+function npcRecord(k) {
+  if (!simNpc(k)) return null;
+  if (!host.npcs.has(k)) host.npcs.set(k, { kills: 0, deaths: 0 });
+  return host.npcs.get(k);
 }
 
 // host -> one player (the host itself: straight to the own handler)
@@ -84,6 +92,7 @@ function scoreMessage() {
     t: 'score', over: host.over,
     left: host.endsAt ? Math.max(0, host.endsAt - now()) : -1,
     list: [...host.players].map(([id, r]) => [id, r.kills, r.deaths]),
+    npcs: [...host.npcs].map(([k, r]) => [k, r.kills, r.deaths]),
   };
 }
 
@@ -94,7 +103,9 @@ function packsMessage() {
 
 function startHostMatch() {
   host.players.clear();
+  host.npcs.clear();
   for (const p of lobby.players) if (p.flying) record(p.id);
+  for (let k = 0; k < lobby.npcs.count; k++) npcRecord(k);
   const minutes = lobby.match.minutes;
   host.endsAt = minutes ? now() + (CONFIG.countdown + minutes * 60) * 1000 : 0; // the clock starts at GO
   host.over = false;
@@ -118,7 +129,7 @@ function finishMatch() {
 }
 
 // a player is down. by: who gets the kill (-1: nobody). how: shot | crash | ram.
-// byNpc: the NPC that shot them down (no kill for anyone, still a death)
+// byNpc: the NPC that gets the kill (shot them down, or hit them shortly before a crash)
 function kill(to, by, how, byNpc = -1) {
   const t = record(to);
   if (!t) return;
@@ -126,9 +137,12 @@ function kill(to, by, how, byNpc = -1) {
   t.hp = fullHealth();
   t.deadUntil = now() + CONFIG.dogfightRespawn * 1000;
   t.lastHitBy = -1;
+  t.lastNpc = -1;
   const killer = by !== to ? record(by) : null;
   if (killer) killer.kills++;
-  toAll({ t: 'kill', by: killer ? by : -1, to, how, nby: byNpc });
+  const npcKiller = !killer && byNpc >= 0 ? npcRecord(byNpc) : null;
+  if (npcKiller) npcKiller.kills++;
+  toAll({ t: 'kill', by: killer ? by : -1, to, how, nby: npcKiller ? byNpc : -1 });
   toAll(scoreMessage());
 }
 
@@ -137,6 +151,8 @@ function killNpc(k, by, how) {
   const npc = simNpc(k);
   if (!npc || !npc.alive) return;
   npcDown(k);
+  const r = npcRecord(k);
+  if (r) r.deaths++;
   const killer = record(by);
   if (killer) killer.kills++;
   toAll({ t: 'kill', by: killer ? by : -1, to: -1, npc: k, how });
@@ -145,6 +161,8 @@ function killNpc(k, by, how) {
 
 // a hit by a player in the last dogfightCrashCredit seconds: they get the kill if it crashes
 const creditOf = (r, t) => (r.lastHitBy >= 0 && t - r.lastHitAt < CONFIG.dogfightCrashCredit * 1000 ? r.lastHitBy : -1);
+// ... the same for an NPC's hit on a player (only if no player gets it)
+const npcCreditOf = (r, t) => (r.lastNpc >= 0 && t - r.lastNpcAt < CONFIG.dogfightCrashCredit * 1000 ? r.lastNpc : -1);
 
 // host: the NPCs' own events (mpnpcs.js)
 npcLink.rocket = (k, to) => toAll({ t: 'nrocket', n: k, to });
@@ -183,6 +201,8 @@ function hostMessage(id, msg) {
     const dmg = msg.dmg;
     if (!npc || typeof dmg !== 'number' || !(dmg > 0) || t < me.deadUntil) return;
     me.hp -= Math.min(dmg, CONFIG.dogfightMaxHit);
+    me.lastNpc = msg.npc;
+    me.lastNpcAt = t;
     if (me.hp <= 0) kill(id, -1, 'shot', msg.npc);
     else toPlayer(id, { t: 'hp', hp: Math.round(me.hp * 10) / 10 });
   } else if (msg.t === 'hit') {
@@ -214,8 +234,9 @@ function hostMessage(id, msg) {
       if (t >= other.deadUntil) kill(msg.ram, -1, 'ram');
       return;
     }
-    // a crash soon after being hit: the hitter gets the kill
-    kill(id, creditOf(me, t), 'crash');
+    // a crash soon after being hit: the hitter gets the kill (a player first, else an NPC)
+    const by = creditOf(me, t);
+    kill(id, by, 'crash', by >= 0 ? -1 : npcCreditOf(me, t));
   } else if (msg.t === 'rocket') {
     const to = isId(msg.to) ? msg.to : -1;
     toAll({ t: 'rocket', from: id, to, npc: isNpcNo(msg.npc) ? msg.npc : -1 }, id);
@@ -268,6 +289,10 @@ function guestMessage(msg) {
     for (const row of msg.list.slice(0, CONFIG.lobbyMaxPlayers * 4)) {
       if (Array.isArray(row) && isId(row[0])) view.scores.set(row[0], { kills: validCount(row[1]), deaths: validCount(row[2]) });
     }
+    view.npcScores.clear();
+    for (const row of Array.isArray(msg.npcs) ? msg.npcs.slice(0, CONFIG.lobbyNpcMax) : []) {
+      if (Array.isArray(row) && isNpcNo(row[0])) view.npcScores.set(row[0], { kills: validCount(row[1]), deaths: validCount(row[2]) });
+    }
     view.endsAt = typeof msg.left === 'number' && msg.left >= 0 ? now() + Math.min(msg.left, 36e5) : 0;
     if (msg.over === true && !view.over) {
       view.over = true;
@@ -280,7 +305,7 @@ function guestMessage(msg) {
     const byNpc = isNpcNo(msg.nby) ? msg.nby : -1;
     const how = HOW.includes(msg.how) ? msg.how : 'shot';
     const victim = isId(msg.to) ? nameOf(msg.to) : npcName(msg.npc);
-    const killer = by >= 0 ? nameOf(by) : byNpc >= 0 && how === 'shot' ? npcName(byNpc) : '';
+    const killer = by >= 0 ? nameOf(by) : byNpc >= 0 ? npcName(byNpc) : '';
     const text = killer ? `${killer}  ✈  ${victim}` : how === 'ram' ? `${victim} rammed` : `${victim} crashed`;
     addFeed(text, by === lobby.me || msg.to === lobby.me);
     if (by === lobby.me) {
@@ -400,6 +425,7 @@ export function respawnPoint() {
 // ============================================================================
 export function beginDogfight() {
   view.scores.clear();
+  view.npcScores.clear();
   view.endsAt = 0;
   view.over = false;
   view.killedBy = -1;
@@ -426,6 +452,7 @@ export function beginDogfight() {
 export function stopDogfight() {
   clearInterval(host.timer);
   host.players.clear();
+  host.npcs.clear();
   combat.targets = null;
   combat.hit = null;
   combat.rocketFired = null;
@@ -488,11 +515,14 @@ function showMessage(big, small) {
   messageEl.replaceChildren(document.createTextNode(big), line);
 }
 
+// players + NPCs (marked npc: listed and ranked, but only a player can win)
+const NPC_COLOR = '#ff3355';
 function ranking() {
   return lobby.players
     .filter((p) => view.scores.has(p.id))
-    .map((p) => ({ id: p.id, name: p.name, color: PLAYER_COLORS[p.slot], ...view.scores.get(p.id) }))
-    .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+    .map((p) => ({ id: p.id, name: p.name, color: PLAYER_COLORS[p.slot], npc: false, ...view.scores.get(p.id) }))
+    .concat([...view.npcScores].map(([k, s]) => ({ id: -1 - k, name: npcName(k), color: NPC_COLOR, npc: true, ...s })))
+    .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.npc - b.npc);
 }
 
 function drawMatchHud() {
@@ -525,8 +555,9 @@ function drawMatchHud() {
   const board = keys.has('Tab') || view.over;
   scoreboardEl.style.display = board ? 'block' : 'none';
   if (board) {
-    const top = rows[0];
-    const draw = rows.length > 1 && rows[1].kills === top.kills && rows[1].deaths === top.deaths;
+    const players = rows.filter((r) => !r.npc); // the winner: the best player
+    const top = players[0];
+    const draw = players.length > 1 && players[1].kills === top.kills && players[1].deaths === top.deaths;
     const head = !view.over ? 'RANKING' : !top ? 'MATCH OVER' : draw ? 'DRAW' : `${top.name} WINS`;
     const backIn = Math.max(0, Math.ceil(CONFIG.dogfightResultTime - (t - view.overAt) / 1000));
     const note = view.over ? `Back to the lobby in ${backIn} s` : 'Most kills wins';
@@ -544,6 +575,12 @@ function drawMatchHud() {
           tr.append(td);
         }
         tr.children[1].style.color = r.color;
+        if (r.npc) {
+          const tag = document.createElement('small');
+          tag.className = 'npctag';
+          tag.textContent = 'NPC';
+          tr.children[1].append(tag);
+        }
         return tr;
       }));
     }

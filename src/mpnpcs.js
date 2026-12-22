@@ -60,7 +60,9 @@ export function startNpcs() {
   stopNpcs();
   const count = lobby.match.dogfight ? lobby.npcs.count : 0;
   level = CONFIG.npcLevels[lobby.npcs.level] ?? CONFIG.npcLevels.normal;
-  setNpcViews(Array.from({ length: count }, (_, k) => npcSkin(k)));
+  const names = lobby.npcs.names ?? [];
+  setNpcViews(Array.from({ length: count }, (_, k) => npcSkin(k)),
+    Array.from({ length: count }, (_, k) => CONFIG.npcNames[names[k]] ?? null));
   hurtHook.fn = (amount, k) => npcLink.hurt(amount * level.damage, k);
   if (lobby.role !== 'host') return;
   for (let k = 0; k < count; k++) {

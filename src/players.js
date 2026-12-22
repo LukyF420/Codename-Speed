@@ -276,7 +276,8 @@ export const NPC_FLAGS = { EXPLODING, FIRING };
 export const npcViews = new Map(); // NPC number -> plane (like a player, isNpc = true)
 
 // skins: plane id per NPC number ([] = none)
-export function setNpcViews(skins) {
+// names: per NPC (null: "NPC <plane>")
+export function setNpcViews(skins, names = []) {
   for (const v of npcViews.values()) {
     clearStates(v);
     removeModel(v);
@@ -290,7 +291,7 @@ export function setNpcViews(skins) {
     v.flying = true;
     v.skin = skin;
     v.plane = SKINS.find((s) => s.id === skin);
-    v.name = `NPC ${v.plane.name}`;
+    v.name = names[k] ?? `NPC ${v.plane.name}`;
     v.color = '#ff3355';
     const built = v.plane.build(v.engineMat);
     v.model = built.group;
