@@ -97,28 +97,37 @@ export function setLaserSound(on) {
 }
 
 // ============================================================================
-// Flight music (music/fight_looped.mp3, see music/CREDITS.txt): plays from the start of a flight
-// until it ends, as ONE looping buffer source = a seamless, sample-exact loop without overlap.
+// Music (files in music/, see music/CREDITS.txt), one track at a time, never two at once:
+// - flight: music/fight_looped.mp3 from the start of a flight until it ends, as ONE looping buffer
+//   source = a seamless, sample-exact loop
+// - menu: music/hyperflight_racing.mp3 on the menu screens (incl. the lobby): plays once, then
+//   menuMusicGap s of silence, then again from the beginning
+// Switching fades the old track out (musicFadeOut); the new one starts when that fade has ended.
 // ============================================================================
-const MUSIC_URL = 'music/fight_looped.mp3';
-let musicFile = null;   // Promise of the file (ArrayBuffer or null), fetched on the first click / key
-let musicTrack = null;  // Promise of { buffer, loopStart, loopEnd } (decoded once)
-let music = null;       // the playing source: { src, gain }
-let musicWanted = false;
-let musicPlay = 0;      // counts start / stop calls: a late decode must not start an old request
+const TRACKS = {
+  flight: { url: 'music/fight_looped.mp3', loop: true, volume: () => CONFIG.musicVolume },
+  menu: { url: 'music/hyperflight_racing.mp3', loop: false, volume: () => CONFIG.menuMusicVolume },
+};
+const files = {};    // name -> Promise of the file (ArrayBuffer or null), fetched on the first click / key
+const decoded = {};  // name -> Promise of { buffer, loopStart, loopEnd } (decoded once)
+let music = null;    // the current source: { name, src, gain, fading, endAt }
+let fadeEnd = 0;     // audio time when the track fading out is silent
+let musicPlay = 0;   // counts requests: a late decode must not start an old request
 
 export function loadMusic() {
-  if (!musicFile) musicFile = fetch(MUSIC_URL).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
-  return musicFile;
+  for (const [name, t] of Object.entries(TRACKS)) {
+    if (!files[name]) files[name] = fetch(t.url).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  }
 }
 window.addEventListener('pointerdown', loadMusic, { once: true });
 window.addEventListener('keydown', loadMusic, { once: true });
 
 // decode, and find where the sound really starts / ends: some browsers keep the MP3 encoder's
-// silence at the edges, which would be a gap at every repeat
-function decodeMusic() {
-  if (!musicTrack) {
-    musicTrack = loadMusic()
+// silence at the edges, which would be a gap at every repeat of the loop
+function decodeMusic(name) {
+  if (!decoded[name]) {
+    loadMusic();
+    decoded[name] = files[name]
       .then((data) => (data ? audio.ctx.decodeAudioData(data) : null))
       .then((buffer) => {
         if (!buffer) return null;
@@ -132,50 +141,61 @@ function decodeMusic() {
       })
       .catch(() => null);
   }
-  return musicTrack;
+  return decoded[name];
 }
 
-function stopMusicNow() {
-  if (!music) return;
-  try { music.src.stop(); } catch { /* already stopped */ }
-  music.src.disconnect();
-  music = null;
+function fadeOut(m) {
+  if (m.fading) return;
+  m.fading = true;
+  const t = audio.ctx.currentTime;
+  m.gain.gain.cancelScheduledValues(t);
+  m.gain.gain.setValueAtTime(m.gain.gain.value, t);
+  m.gain.gain.linearRampToValueAtTime(0, t + CONFIG.musicFadeOut);
+  m.endAt = Math.min(m.endAt, t + CONFIG.musicFadeOut);
+  m.src.stop(m.endAt);
+  fadeEnd = Math.max(fadeEnd, m.endAt);
 }
 
-// a flight starts: the track from its beginning
-export function startMusic() {
+// start a source of the track at audio time `when` (menu: after it ends, the gap, then again)
+function startTrack(name, track, when) {
+  const { ctx } = audio;
+  const t = TRACKS[name];
+  const src = ctx.createBufferSource();
+  src.buffer = track.buffer;
+  src.loop = t.loop;
+  src.loopStart = track.loopStart;
+  src.loopEnd = track.loopEnd;
+  const gain = ctx.createGain();
+  gain.gain.value = t.volume();
+  src.connect(gain).connect(audio.channels.music);
+  src.start(when, track.loopStart);
+  const m = { name, src, gain, fading: false, endAt: Infinity };
+  src.onended = () => {
+    src.disconnect();
+    if (music !== m) return;
+    if (m.fading || t.loop) { music = null; return; }
+    // the menu track has ended: silence, then again from the beginning
+    startTrack(name, track, ctx.currentTime + CONFIG.menuMusicGap);
+  };
+  music = m;
+}
+
+// play 'flight' or 'menu' (keeps playing if it already does)
+export function playMusic(name) {
+  if (music && music.name === name && !music.fading) return;
   const play = ++musicPlay;
-  musicWanted = true;
-  stopMusicNow(); // (also a track still fading out: never two at once)
   if (!audio) return;
-  decodeMusic().then((track) => {
-    if (!track || play !== musicPlay || !musicWanted) return;
-    const { ctx } = audio;
-    const src = ctx.createBufferSource();
-    src.buffer = track.buffer;
-    src.loop = true;
-    src.loopStart = track.loopStart;
-    src.loopEnd = track.loopEnd;
-    const gain = ctx.createGain();
-    gain.gain.value = CONFIG.musicVolume;
-    src.connect(gain).connect(audio.channels.music);
-    src.start(0, track.loopStart);
-    music = { src, gain };
+  if (music) fadeOut(music);
+  decodeMusic(name).then((track) => {
+    if (!track || play !== musicPlay) return;
+    if (music && !music.fading) fadeOut(music); // (never two at once)
+    startTrack(name, track, Math.max(audio.ctx.currentTime, fadeEnd));
   });
 }
 
-// the flight ends: fade out
+// no music (fades out)
 export function stopMusic() {
   musicPlay++;
-  musicWanted = false;
-  if (!music || music.fading) return; // (a second stop: already fading)
-  music.fading = true;
-  const { ctx } = audio;
-  const t = ctx.currentTime;
-  music.gain.gain.setValueAtTime(music.gain.gain.value, t);
-  music.gain.gain.linearRampToValueAtTime(0, t + CONFIG.musicFadeOut);
-  music.src.stop(t + CONFIG.musicFadeOut + 0.05);
-  const fading = music;
-  music.src.onended = () => { fading.src.disconnect(); if (music === fading) music = null; };
+  if (music) fadeOut(music);
 }
 export const musicPlaying = () => music; // (tests)

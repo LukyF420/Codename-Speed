@@ -104,14 +104,19 @@ weapons.js, `packHook` in survival.js, `connectGame` / `connectMatch` in lobby.j
   channels: Wind (flight noise), Guns (all weapon sounds from everyone: shots, rocket launches, laser
   hum; `beep(..., 'guns')`), Effects (everything else, incl. the lock-on / overheat / MISSILE tones),
   Music. Saved in localStorage `speed.sound`. Inputs give focus back after use, so game keys keep working.
-- Flight music (audio.js): `music/fight_looped.mp3` (CC0, see `music/CREDITS.txt`) plays only in
-  flight, every mode incl. multiplayer: from the start of the countdown until back in a menu, from
-  the beginning each flight; fades out over `musicFadeOut` (0.4 s). Fetched on the first click / key,
-  decoded once. ONE `AudioBufferSourceNode` with `loop` = a seamless, sample-exact loop, never two
-  at once (a new start stops any fading one); `loopStart` / `loopEnd` skip silence left at the edges
-  (MP3 encoder padding in some browsers). Loudness at 100 %: `musicVolume` (0.35). No music in the
-  menu / lobby yet (a menu track is still being chosen). Every new music file needs a free licence
-  for a public game and an entry in `music/CREDITS.txt` + the README Credits.
+- Music (audio.js, `playMusic('menu' | 'flight')`), both on the Music channel, one track at a time:
+  - Flight: `music/fight_looped.mp3` in every flight mode incl. multiplayer, from the start of the
+    countdown until back in a menu, from the beginning each flight. ONE `AudioBufferSourceNode`
+    with `loop` = a seamless, sample-exact loop; `loopStart` / `loopEnd` skip silence left at the
+    edges (MP3 encoder padding in some browsers). Loudness at 100 %: `musicVolume` (0.35).
+  - Menu: `music/hyperflight_racing.mp3` on every menu screen incl. the name screen + lobby. Plays
+    once, then `menuMusicGap` (5 s) silence, then again from the beginning (no loop). Starts with
+    the first click / key press (browsers allow no sound before; Esc doesn't count).
+    Loudness: `menuMusicVolume` (0.25).
+  - Switching: the old track fades out over `musicFadeOut` (0.4 s), the new one starts when that
+    fade has ended: never two tracks at once. Files are fetched on the first click / key, decoded once.
+  - Every new music file needs a free licence for a public game and an entry in
+    `music/CREDITS.txt` + the README Credits (both tracks: CC0, credit optional, given anyway).
 
 ## Multiplayer
 

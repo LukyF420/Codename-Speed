@@ -250,7 +250,9 @@ export const CONFIG = {
   soundDefaults: { wind: { on: true, vol: 1 }, guns: { on: true, vol: 1 }, effects: { on: true, vol: 1 },
     music: { on: true, vol: 1 } },
   musicVolume: 0.35,       // flight music loudness at 100 % on the Music slider
-  musicFadeOut: 0.4,       // s the flight music fades out when the flight ends
+  menuMusicVolume: 0.25,   // menu music loudness at 100 % on the Music slider
+  menuMusicGap: 5,         // s of silence before the menu music starts again
+  musicFadeOut: 0.4,       // s a music track fades out when switching menu <-> flight
   crashInvulnerable: 1.5,
   fogNear: 150,
   fogFar: 1500,

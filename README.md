@@ -125,4 +125,8 @@ Arrow), or get 10 / 15 / 20 kills in one Open World flight (Gold Twin / Stingray
   ([soundcloud.com/mutkanto](https://soundcloud.com/mutkanto)), looped by XCVG
   ([xcvgsystems.com](https://xcvgsystems.com)), from
   [OpenGameArt](https://opengameart.org/content/fast-fight-battle-music-looped). CC0 (public domain).
-  Details: [music/CREDITS.txt](music/CREDITS.txt).
+- Menu music: "Hyperflight Racing" by cynicmusic ([cynicmusic.com](http://cynicmusic.com),
+  [pixelsphere.org](http://pixelsphere.org)), from
+  [OpenGameArt](https://opengameart.org/content/hyperflight-racing). CC0 (public domain).
+
+Details: [music/CREDITS.txt](music/CREDITS.txt).

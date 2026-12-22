@@ -7,3 +7,10 @@ fight_looped.mp3 (played while flying)
   Source: https://opengameart.org/content/fast-fight-battle-music-looped
   License: CC0 1.0 (public domain) - https://creativecommons.org/publicdomain/zero/1.0/
   Credit is optional; given here with thanks. Converted from WAV to MP3.
+
+hyperflight_racing.mp3 (played in the menu)
+  "Hyperflight Racing" by cynicmusic - http://cynicmusic.com - http://pixelsphere.org
+  Source: https://opengameart.org/content/hyperflight-racing
+  License: CC0 1.0 (public domain) - https://creativecommons.org/publicdomain/zero/1.0/
+  Credit is optional; given here with thanks. Converted from WAV
+  ("2012_november_fakeAwake04 back to A minor.wav") to MP3 and renamed.
