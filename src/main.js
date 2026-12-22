@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { renderer, scene, camera, clamp, damp, raceGroup, openGroup } from './core.js';
-import { messageEl, menuEl, skinSelect, classSelect, controlsSelect, controlsHelpEl } from './dom.js';
+import { messageEl, menuEl, skinSelect, classSelect, controlsSelect, controlsHelpEl, mouseHintEl } from './dom.js';
 import { state, keys, pointer, forward, speedFraction, speedFactor } from './state.js';
-import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, showControls, hideControls } from './controls.js';
+import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, showControls, hideControls,
+  mouseLocked, lockMouse, unlockMouse, escFreesMouse } from './controls.js';
 import { audio, initAudio, updateAudio, beep } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
 import { ship, shipModel, SKINS, plane, setSkin, stepSkin } from './planes.js';
@@ -29,7 +30,8 @@ window.addEventListener('keydown', (e) => {
   if (state.mode === 'ready' && menuKey(e)) return;
   keys.add(e.code);
   // Esc in flight: back to the menu (multiplayer: guest back to the lobby, the host presses it twice)
-  if (e.code === 'Escape' && state.mode !== 'ready' && !e.repeat) {
+  // (Mouse controls: the first Esc only releases the cursor)
+  if (e.code === 'Escape' && state.mode !== 'ready' && !e.repeat && !escFreesMouse()) {
     if (!state.multi) restart();
     else leaveFlight();
   }
@@ -64,6 +66,11 @@ window.addEventListener('keyup', (e) => keys.delete(e.code));
 
 // left mouse button = fire, right mouse button = air brake (see pointer in state.js)
 window.addEventListener('mousedown', (e) => {
+  // Mouse controls, cursor released: a left click only locks it again (no shot)
+  if (state.mode !== 'ready' && scheme().steer === 'mouse' && !mouseLocked()) {
+    if (e.button === 0) lockMouse();
+    return;
+  }
   if (e.button === 0 && state.mode !== 'ready') pointer.fire = true;
   if (e.button === 2 && state.mode !== 'ready') pointer.brake = true;
 });
@@ -169,6 +176,7 @@ function restart() {
   resetNpcs(); // the harmless NPC planes fly their routes in the background
   setMessage('');
   hideControls();
+  unlockMouse();
   menuEl.style.display = '';
   showScreen(state.menu); // the screen the game was started from
 }
@@ -202,6 +210,7 @@ function startGame(world, survival = false, multi = false) {
   state.mode = 'countdown';
   state.countdown = CONFIG.countdown;
   showControls(); // the keyboard / mouse picture of the chosen controls, for a few seconds
+  lockMouse(); // Mouse controls (works when started by a key press; otherwise: "Click to steer")
 }
 
 // Dogfight: shot down or rammed (the host already knows)
@@ -590,9 +599,9 @@ function tick() {
   updateEffects(dt);
   updateAudio(speedFraction());
   updateHud();
-  // mouse steering: no system cursor in flight (the HUD draws the steering marker)
-  const hideCursor = state.mode !== 'ready' && scheme().steer === 'mouse' ? 'none' : '';
-  if (document.body.style.cursor !== hideCursor) document.body.style.cursor = hideCursor;
+  // Mouse controls with the cursor released: "Click to steer"
+  const hint = state.mode !== 'ready' && scheme().steer === 'mouse' && !mouseLocked() ? 'block' : 'none';
+  if (mouseHintEl.style.display !== hint) mouseHintEl.style.display = hint;
   updateLobby(clock.oldTime);
   drawCrosshair(dt);
 

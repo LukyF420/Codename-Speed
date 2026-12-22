@@ -342,8 +342,14 @@ SETTINGS panel (bottom left, every menu screen), saved in localStorage `speed.co
 - W / Arrow Up = nose down, S / Arrow Down = nose up (inverted, flight-sim style — intentional).
 - Mouse steering: a virtual stick. The cursor's offset from the screen middle (in half screen heights)
   sets the turn rate: nothing inside `mouseDeadZone`, full rate from `mouseFullAt`; cursor above the
-  middle = nose up. Auto-level while the pitch is in the dead zone. No pointer lock (Esc would
-  conflict); the system cursor is hidden in flight, the HUD draws a dot + the full-rate circle.
+  middle = nose up. Auto-level while the pitch is in the dead zone.
+- Mouse controls use pointer lock in flight, so the cursor can't leave the window: locked when a
+  mode starts by key press (or a left click in flight, which then doesn't fire). The browser hides
+  the locked cursor and only reports movement: controls.js keeps its own position (clamped to the
+  window, starting in the middle) and the HUD draws a small white dot + ring there. Esc always
+  releases the lock first (browser, can't be stopped): the first Esc only frees the cursor
+  (`escFreesMouse`), the second leaves the flight. While released the plane flies straight and
+  "Click to steer" shows. Leaving a flight releases the lock.
 - The picture (simple keyboard + mouse, the scheme's keys lit: steer yellow, boost blue, fire red,
   brake orange, with a legend) shows at the cursor while hovering the dropdown, and fades in at the
   bottom of the screen for `controlsShowTime` (5 s) when any flight starts.

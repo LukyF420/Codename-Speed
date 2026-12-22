@@ -5,14 +5,14 @@ import { camera, clamp } from './core.js';
 import { speedEl, ringsEl, timeEl, boostEl, boostBarEl, messageEl, statsEl, warningEl, skinSelect, killsEl, killsValEl, weaponEl, rewardEl, brakeEl, xhair, xctx,
   survivalEl, survTimeEl, survLevelEl, healthBarEl, healthFillEl, missileEl, hurtEl, survBestEl, speedClassEl,
   healEl, healTextEl } from './dom.js';
-import { state, hitMarker, forward } from './state.js';
+import { state, hitMarker, forward, pointer } from './state.js';
 import { rings, wallDistance, ceilingDistance } from './world.js';
 import { ship, SKINS, plane, setSkin } from './planes.js';
 import { npcs } from './npcs.js';
 import { weapon, aimPoint, rocketAtMe, selfTarget } from './weapons.js';
 import { isUnlocked, requirement } from './rewards.js';
 import { others, npcViews } from './players.js';
-import { scheme, mouseStick } from './controls.js';
+import { scheme, mouseLocked } from './controls.js';
 import { enemyRockets, missileIncoming, healthPacks, boostPacks, fullHealth } from './survival.js';
 
 // m:ss
@@ -229,26 +229,14 @@ function line(x1, y1, x2, y2) {
   xctx.stroke();
 }
 
-// mouse steering: faint circle = full turn rate, small circle = dead zone, dot = where the "stick" is
-const stickPos = { x: 0, y: 0 };
-function drawMouseStick() {
-  const cx = xhair.width / 2;
-  const cy = xhair.height / 2;
-  const half = xhair.height / 2;
-  mouseStick(stickPos);
-  const len = Math.hypot(stickPos.x, stickPos.y);
-  const k = len > CONFIG.mouseFullAt ? CONFIG.mouseFullAt / len : 1; // stays on the circle
-  const x = cx + stickPos.x * k * half;
-  const y = cy + stickPos.y * k * half;
+// mouse controls: the locked cursor (the browser hides the real one), a small white dot + ring
+function drawMouseCursor() {
   xctx.lineWidth = 1.5;
-  xctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-  ring(cx, cy, CONFIG.mouseFullAt * half);
-  ring(cx, cy, CONFIG.mouseDeadZone * half);
-  xctx.strokeStyle = 'rgba(255, 210, 0, 0.55)';
-  if (len > CONFIG.mouseDeadZone) line(cx, cy, x, y);
-  xctx.fillStyle = 'rgba(255, 210, 0, 0.9)';
+  xctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ring(pointer.x, pointer.y, 7);
+  xctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
   xctx.beginPath();
-  xctx.arc(x, y, 4, 0, Math.PI * 2);
+  xctx.arc(pointer.x, pointer.y, 2, 0, Math.PI * 2);
   xctx.fill();
 }
 
@@ -258,7 +246,7 @@ export function drawCrosshair(dt) {
   xctx.clearRect(0, 0, xhair.width, xhair.height);
   if (state.mode === 'ready' || state.exploding > 0) return;
   camera.updateMatrixWorld(); // project with this frame's camera
-  if (scheme().steer === 'mouse') drawMouseStick();
+  if (mouseLocked()) drawMouseCursor();
 
   // NPC view markers: red square + distance, fading out over the last 0.5 s
   if (state.world === 'open' && !state.multi) {

@@ -86,6 +86,11 @@
       opacity: 0; transition: opacity 0.6s; pointer-events: none;
     }
     #controlsshow.on { opacity: 1; }
+    #mousehint {
+      display: none; position: absolute; left: 50%; top: 62%; transform: translateX(-50%); pointer-events: none;
+      padding: 6px 16px; font: 700 18px "Segoe UI", system-ui, sans-serif; letter-spacing: 2px; color: #fff;
+      background: rgba(10, 16, 40, 0.75); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px;
+    }
     .ctlpic {
       padding: 10px 14px; text-align: left; font: 600 13px "Segoe UI", system-ui, sans-serif; color: #fff;
       background: rgba(10, 16, 40, 0.88); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 8px;
@@ -254,6 +259,7 @@
     <div id="missile">MISSILE</div>
     <div id="healtext">+HEALTH</div>
     <div id="controlsshow"></div>
+    <div id="mousehint">Click to steer</div>
     <div id="speed"><span id="speedval">0</span><small>KM/H<span id="speedclass"></span></small></div>
     <div id="message"></div>
     <div id="warning">WORLD BORDER</div>

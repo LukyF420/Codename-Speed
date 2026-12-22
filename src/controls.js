@@ -50,7 +50,7 @@ export const fireHeld = () => held(scheme().fire);
 export const usesCtrl = () => scheme().brake.includes?.('ControlLeft') === true;
 
 // mouse steering: how far the cursor is from the middle of the screen, in half screen heights
-export function mouseStick(out) {
+function mouseStick(out) {
   const half = window.innerHeight / 2;
   out.x = (pointer.x - window.innerWidth / 2) / half;  // right +
   out.y = (pointer.y - half) / half;                   // down +
@@ -63,7 +63,10 @@ const stick = { x: 0, y: 0 };
 // steering: yaw + = left, pitch + = nose up (same signs as the keys: A = left, S = nose up)
 export function steerInput(out) {
   const s = scheme();
-  if (s.steer === 'mouse') {
+  if (s.steer === 'mouse' && !mouseLocked()) {
+    out.yaw = 0; // cursor released: fly straight until clicked in again
+    out.pitch = 0;
+  } else if (s.steer === 'mouse') {
     mouseStick(stick);
     out.yaw = -shape(stick.x);
     out.pitch = -shape(stick.y); // cursor above the middle = nose up
@@ -73,9 +76,42 @@ export function steerInput(out) {
   }
   return out;
 }
+// Mouse controls in flight: the cursor is locked (pointer lock) so it can't leave the window.
+// The browser hides it and only reports movement: the game keeps its own cursor position, clamped
+// to the window (the HUD draws it). Esc: the browser releases the lock (pages can't stop that).
+export const mouseLocked = () => document.pointerLockElement === document.body;
+let releasedAt = -Infinity;
+export function lockMouse() {
+  if (scheme().steer !== 'mouse' || mouseLocked()) return;
+  try {
+    // needs a click / key press; refused otherwise (and ~1 s after an Esc): "Click to steer" shows
+    document.body.requestPointerLock()?.catch?.(() => {});
+  } catch { /* refused */ }
+}
+export function unlockMouse() {
+  if (mouseLocked()) document.exitPointerLock();
+}
+// Esc in flight: true = it only released the cursor (the browser does that itself; the key press
+// may or may not reach the page before the lock is gone), so it must not also leave the flight
+export function escFreesMouse() {
+  if (mouseLocked()) { unlockMouse(); return true; }
+  return performance.now() - releasedAt < 300;
+}
+document.addEventListener('pointerlockchange', () => {
+  if (mouseLocked()) { // start in the middle = no steering
+    pointer.x = window.innerWidth / 2;
+    pointer.y = window.innerHeight / 2;
+  } else releasedAt = performance.now();
+});
+document.addEventListener('pointerlockerror', () => {}); // refused: the player clicks in
 window.addEventListener('mousemove', (e) => {
-  pointer.x = e.clientX;
-  pointer.y = e.clientY;
+  if (mouseLocked()) {
+    pointer.x = clamp(pointer.x + e.movementX, 0, window.innerWidth);
+    pointer.y = clamp(pointer.y + e.movementY, 0, window.innerHeight);
+  } else {
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+  }
 });
 
 // ============================================================================

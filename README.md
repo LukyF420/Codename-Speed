@@ -66,6 +66,9 @@ flight starts.
 | Arrow-Keys | arrow keys (Up = nose down) | Space | C | Ctrl |
 | Mouse | cursor away from the middle of the screen (above = nose up) | Shift | left click | right click |
 
+With Mouse controls the cursor stays inside the window during a flight. The first Esc frees it
+(the plane flies straight, click to steer again), the second Esc goes back to the menu.
+
 | Action | Keys |
 |--------|------|
 | Switch plane (menu) | A / D |
