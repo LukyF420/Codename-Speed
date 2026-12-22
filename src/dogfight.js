@@ -243,7 +243,7 @@ function joined(id) {
   toPlayer(id, packsMessage());
 }
 
-// host pressed R twice: show the ranking first (a second time: end right away)
+// host pressed Esc twice: show the ranking first (a second time: end right away)
 function hostEnd() {
   if (!state.dogfight || host.over || state.mode === 'countdown') return false;
   finishMatch();

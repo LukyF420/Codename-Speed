@@ -106,7 +106,7 @@ Flying together (built, `state.multi`):
 - The host picks the match in the lobby (`lobby.match`): Dogfight 3 / 5 / 10 min / no limit
   (default 5) or "Fly together" (no weapons). It can't change while a flight runs.
 - The host starts it for everyone (`lobby.flight`); guests can join later. Each player has a `slot`
-  (0-7): color and place in the start formation. R: a guest goes back to the lobby, the host has to
+  (0-7): color and place in the start formation. Esc: a guest goes back to the lobby, the host has to
   press it twice (ends it for all).
 - Every plane sends its state (36 bytes, `packSelf` in players.js) 30 times per second over a second,
   unreliable channel; the host passes it on as messages arrive (not per frame), so it also works
@@ -136,7 +136,7 @@ Dogfight (built, `state.dogfight`, dogfight.js; values: Dogfight block in `CONFI
 - Boost + health packs are shared (incl. the extra boost packs for 4+ players): an own pickup (`pack`) is shown at once and sent to the host,
   who keeps the return times and tells the others (late joiners get `packs`).
 - Time runs on the host (also while its tab is hidden: setInterval). At the end, or when the
-  host presses R twice, everyone sees the final ranking for 8 s, then all are back in the lobby.
+  host presses Esc twice, everyone sees the final ranking for 8 s, then all are back in the lobby.
 - HUD: health bar, match time (top), kill feed (top right), kills in the player list, ranking
   while Tab is held. The other players are NOT shown all the time: like NPCs in Open World they get
   a view marker (square in their color + name + distance for 3 s when they come into view, see
@@ -172,7 +172,8 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
   every speed in every mode: own cruise + boost (so the brake speed too), Open World NPCs, Survival
   hunters + their rockets, Dogfight NPCs (on top of their level). Turn rates and weapons stay the
   same, so turns get wider (Arrow at cruise: 94 / 131 / 169 m radius; braking 42 / 59 / 76 m).
-  Singleplayer: C in the Singleplayer menu, saved in localStorage `speed.class`. Multiplayer: the
+  Singleplayer: SPEED dropdown next to the plane in the Singleplayer menu (or C), saved in
+  localStorage `speed.class`. Multiplayer: the
   host picks it in the lobby (`lobby.speed`, SPEED dropdown), can't change while a flight runs; a
   new lobby starts with the host's Singleplayer class. Shown under the speed in the HUD.
 - Crash checks run along the whole way since the last frame, at most `crashStep` (4 m) apart, and
@@ -314,7 +315,7 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
 ## Controls
 
 Main menu: Enter = Singleplayer, M = Multiplayer, N = change name. Singleplayer menu: Enter = Race,
-O = Open World, S = Survival, A / D = switch plane, C = speed class, Esc = back. R returns to the Singleplayer menu
+O = Open World, S = Survival, A / D = switch plane, C = speed class, Esc = back. Esc returns to the Singleplayer menu
 from any flight.
 WASD / arrow keys to steer, Shift or Space to boost, Ctrl or right mouse button to brake,
 F or left mouse button to fire. Dogfight: hold Tab for the ranking.

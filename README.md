@@ -32,7 +32,7 @@ The host chooses the match:
 - With 4, 6 and 8 players in a flight, 2 more boost packs appear each time.
 - **Fly together:** no weapons, just flying over the city.
 
-R goes back to the lobby (as the host: press it twice; in a Dogfight this shows the final
+Esc goes back to the lobby (as the host: press it twice; in a Dogfight this shows the final
 ranking, then everyone is back in the lobby).
 
 There is no game server: guests connect directly to the host's browser (WebRTC). The host and
@@ -51,7 +51,7 @@ contact these services.
 **Speed classes** (like 50cc / 100cc / 150cc): **Subsonic**, **Transonic** (× 1.4) and
 **Supersonic** (× 1.8) make every plane faster in every mode: yours, the other players' and all
 NPCs. Steering and weapons stay the same, so turns get wider: at Supersonic a 90° corner in the
-city hardly works without the air brake. Press **C** in the Singleplayer menu; in multiplayer the
+city hardly works without the air brake. Pick it in the Singleplayer menu (dropdown next to the plane, or **C**); in multiplayer the
 host picks it in the lobby. Survival keeps a best time per class.
 
 ## Controls
@@ -63,8 +63,8 @@ host picks it in the lobby. Survival keeps a best time per class.
 | Air brake | Ctrl or right mouse button |
 | Fire | F or left mouse button |
 | Switch plane (menu) | A / D |
-| Speed class (Singleplayer menu) | C |
-| Back to menu | R |
+| Speed class (Singleplayer menu) | dropdown or C |
+| Back to menu | Esc |
 | Ranking (Dogfight) | hold Tab |
 | Back to main menu (in a menu) | Esc |
 

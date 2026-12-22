@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { renderer, scene, camera, clamp, damp, raceGroup, openGroup } from './core.js';
-import { messageEl, menuEl, skinSelect, classNameEl } from './dom.js';
+import { messageEl, menuEl, skinSelect, classSelect } from './dom.js';
 import { state, keys, pointer, forward, speedFraction, speedFactor } from './state.js';
 import { audio, initAudio, updateAudio, beep } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
@@ -27,9 +27,10 @@ window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement && e.code !== 'Escape') return; // typing: no game keys
   if (state.mode === 'ready' && menuKey(e)) return;
   keys.add(e.code);
-  if (e.code === 'KeyR') {
+  // Esc in flight: back to the menu (multiplayer: guest back to the lobby, the host presses it twice)
+  if (e.code === 'Escape' && state.mode !== 'ready' && !e.repeat) {
     if (!state.multi) restart();
-    else if (!e.repeat) leaveFlight();
+    else leaveFlight();
   }
   const startRace = e.code === 'Enter' || e.code === 'NumpadEnter';
   const startOpen = e.code === 'KeyO';
@@ -42,6 +43,8 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyD' || e.code === 'ArrowRight') { stepSkin(1); e.preventDefault(); }
   }
   if (inSingleMenu && e.code === 'KeyC' && !e.repeat) stepSpeedClass();
+  // a focused speed dropdown must not jump to an entry by its first letter (S = start Survival)
+  if (e.target === classSelect && e.key.length === 1) e.preventDefault();
   if ((startRace || startOpen || startSurvival) && inSingleMenu && !e.repeat) {
     e.preventDefault(); // (S: a focused dropdown would otherwise jump to "Stingray")
     // a key press counts as a user gesture, so audio may start here
@@ -116,18 +119,22 @@ try {
   if (saved >= 0) singleClass = saved;
 } catch { /* storage blocked */ }
 
+CONFIG.speedClasses.forEach((c, i) => classSelect.add(new Option(c.name, i)));
+
 function showSpeedClass() {
   state.speedClass = singleClass;
-  classNameEl.textContent = CONFIG.speedClasses[singleClass].name;
+  classSelect.value = singleClass;
   setSurvivalBest(loadSurvivalBest()); // (each class has its own best time)
 }
 
-function stepSpeedClass() {
-  singleClass = (singleClass + 1) % CONFIG.speedClasses.length;
+function setSpeedClass(index) {
+  singleClass = index;
   try { localStorage.setItem('speed.class', CONFIG.speedClasses[singleClass].id); } catch { /* storage blocked */ }
   showSpeedClass();
   beep(500 + singleClass * 150, 0.08, 'triangle', 0.1);
 }
+const stepSpeedClass = () => setSpeedClass((singleClass + 1) % CONFIG.speedClasses.length); // C key
+classSelect.addEventListener('change', () => setSpeedClass(Number(classSelect.value)));
 
 // Back to the start screen (the race map is shown in the background)
 function restart() {
@@ -168,7 +175,8 @@ function startGame(world, survival = false, multi = false) {
   state.speedClass = multi ? lobby.speed : singleClass;
   state.dogfight = multi && lobby.match.dogfight;
   menuEl.style.display = 'none';
-  skinSelect.blur(); // W/S/arrows must not change the dropdown during flight
+  skinSelect.blur(); // W/S/arrows must not change the dropdowns during flight
+  classSelect.blur();
   shipModel.rotation.y = 0; // undo the menu spin
   setWorld(world);
   state.kills = 0;
@@ -237,7 +245,7 @@ function endSurvival() {
     try { localStorage.setItem(bestKey(), String(time)); } catch { /* storage blocked */ }
   }
   setMessage(`SURVIVED ${formatTime(time)}`,
-    `${state.kills} kills &nbsp;·&nbsp; ${isNew ? 'NEW BEST!' : `Best ${formatTime(best)}`} &nbsp;·&nbsp; R for menu`);
+    `${state.kills} kills &nbsp;·&nbsp; ${isNew ? 'NEW BEST!' : `Best ${formatTime(best)}`} &nbsp;·&nbsp; Esc for menu`);
 }
 
 // hunters get faster every minute: announce it
@@ -441,7 +449,7 @@ function checkKillRewards() {
 
 function finish() {
   state.mode = 'finished';
-  setMessage(`${state.time.toFixed(2)} s`, `${state.ringsHit} / ${rings.length} rings &nbsp;·&nbsp; R for menu`);
+  setMessage(`${state.time.toFixed(2)} s`, `${state.ringsHit} / ${rings.length} rings &nbsp;·&nbsp; Esc for menu`);
   if (state.ringsHit === rings.length) grantReward('arrow-gold');
 }
 

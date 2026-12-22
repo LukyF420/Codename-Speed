@@ -40,7 +40,7 @@ let game = { start() {}, stop() {} };
 export const connectGame = (functions) => { game = functions; };
 
 // the Dogfight (dogfight.js) gets the messages the lobby doesn't know, and is told when a player
-// joins the running flight; hostEnd() = the host pressed R twice: true if it takes care of the end
+// joins the running flight; hostEnd() = the host pressed Esc twice: true if it takes care of the end
 // kills(id): a player's kills for the list in flight (null = no Dogfight)
 let match = { hostMessage() {}, guestMessage() {}, joined() {}, hostEnd: () => false, kills: () => null };
 export const connectMatch = (functions) => { match = functions; };
@@ -243,7 +243,7 @@ startBtn.addEventListener('click', () => {
   }
 });
 
-// R in flight. Guest: back to the lobby, the others fly on. Host: ends it for everyone, so ask first.
+// Esc in flight. Guest: back to the lobby, the others fly on. Host: ends it for everyone, so ask first.
 let endPressed = -Infinity;
 export function leaveFlight() {
   if (lobby.role === 'guest') {
