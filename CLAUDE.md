@@ -150,8 +150,8 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
   ones; it only fires at players that can be hit) and switches only when another one is 10 %
   closer. NPCs don't attack each other. Shot down: back after 5 s, ≥ 1.5 km from every player.
 - Levels (× Survival start values): easy 85 % speed, slower turns, half damage, wider spread,
-  fewer rockets; normal = Survival start; hard 105 % speed, faster turns, +50 % damage, tighter
-  aim, more rockets.
+  fewer rockets; normal = Survival start; hard 110 % speed, faster turns, otherwise like normal
+  (damage, aim, rockets).
 - The host sends all NPCs 30 times per second in one fast message (type 2: per NPC the 36-byte
   plane state + the id of the player it hunts); everyone (host too) shows them like players.
   When the host's tab is hidden they stop and disappear for everyone until it is back.
