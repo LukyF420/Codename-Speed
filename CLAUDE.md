@@ -48,7 +48,7 @@ src/core.js         renderer, scene, camera, lights, map groups, shared helpers 
                     obstacles (turned boxes) + ObstacleGrid (fast point / ray checks)
 src/dom.js          references to the HTML elements
 src/state.js        shared game state, held keys, mouse fire, forward vector, hit marker
-src/audio.js        wind noise, beeps, laser hum
+src/audio.js        wind noise, beeps, laser hum; sound channels (wind / guns / effects) + settings
 src/world.js        ground, race track (pillars + rings), open world city + border
 src/rewards.js      unlocked gold planes (saved in localStorage)
 src/planes.js       player ship + plane skins incl. gold versions (SKINS, setSkin, stepSkin)
@@ -87,6 +87,14 @@ weapons.js, `packHook` in survival.js, `connectGame` / `connectMatch` in lobby.j
   changed with N in the main menu). While typing, game keys are ignored. Always show names with
   `textContent` and pass names from other players through `cleanName`.
 - Main menu: Enter = Singleplayer, M = Multiplayer. Enter presses a screen's `data-default` button.
+- Background (every menu screen): the Open World city, the camera flies a slow circle just inside
+  the world border (`menuOrbit*` in `CONFIG`: 2750 m out, 260 m up, 4 min per lap), always looking
+  at the center; the normal fog stays, so the center fades into it. The chosen plane spins in front
+  of the camera; the harmless NPC planes fly their routes.
+- SOUND panel (bottom left, every menu screen, menu.js): on / off + volume (0–150 %) for three
+  channels: Wind (flight noise), Guns (all weapon sounds from everyone: shots, rocket launches, laser
+  hum; `beep(..., 'guns')`), Effects (everything else, incl. the lock-on / overheat / MISSILE tones).
+  Saved in localStorage `speed.sound`. Inputs give focus back after use, so game keys keep working.
 
 ## Multiplayer
 

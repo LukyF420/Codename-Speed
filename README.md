@@ -64,6 +64,7 @@ host picks it in the lobby. Survival keeps a best time per class.
 | Fire | F or left mouse button |
 | Switch plane (menu) | A / D |
 | Speed class (Singleplayer menu) | dropdown or C |
+| Sound (menu, bottom left) | Wind / Guns / Effects: on / off + volume |
 | Back to menu | Esc |
 | Ranking (Dogfight) | hold Tab |
 | Back to main menu (in a menu) | Esc |

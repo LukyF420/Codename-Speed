@@ -136,7 +136,7 @@ function setSpeedClass(index) {
 const stepSpeedClass = () => setSpeedClass((singleClass + 1) % CONFIG.speedClasses.length); // C key
 classSelect.addEventListener('change', () => setSpeedClass(Number(classSelect.value)));
 
-// Back to the start screen (the race map is shown in the background)
+// Back to the start screen (the city in the background, the camera circles it: updateCamera)
 function restart() {
   state.mode = 'ready';
   state.time = 0;
@@ -161,7 +161,8 @@ function restart() {
   showSpeedClass(); // (also the best Survival time of that class)
   rings.forEach((r) => { r.mesh.visible = true; });
   shipModel.rotation.z = 0; // no leftover bank in the menu preview
-  setWorld('race');
+  setWorld('open');
+  resetNpcs(); // the harmless NPC planes fly their routes in the background
   setMessage('');
   menuEl.style.display = '';
   showScreen(state.menu); // the screen the game was started from
@@ -475,15 +476,27 @@ function snapCamera() {
   camera.lookAt(ship.position);
 }
 
+let menuAngle = 0;          // where on its circle the menu camera is (rad)
+const MENU_PLANE_AHEAD = 10; // m in front of the menu camera
+const MENU_PLANE_BELOW = 1.2; // m below its line of sight
+
 function updateCamera(dt) {
   if (state.mode === 'ready') {
-    // menu: fixed showcase camera, the plane slowly spins in place
-    shipModel.rotation.y += dt * ((Math.PI * 2) / CONFIG.menuSpinTime);
-    camera.position.set(0, 2.4, 9.5).applyQuaternion(ship.quaternion).add(ship.position);
-    camera.up.set(0, 1, 0).applyQuaternion(ship.quaternion);
-    camera.lookAt(ship.position);
+    // menu: the camera flies sideways around the city just inside the border, always looking at
+    // the center; the chosen plane spins slowly in front of it
+    menuAngle = (menuAngle + dt * ((Math.PI * 2) / CONFIG.menuOrbitTime)) % (Math.PI * 2);
+    camera.position.set(Math.cos(menuAngle) * CONFIG.menuOrbitRadius, CONFIG.menuOrbitHeight,
+      Math.sin(menuAngle) * CONFIG.menuOrbitRadius);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(0, CONFIG.menuLookHeight, 0);
     camera.fov = CONFIG.fovMin;
     camera.updateProjectionMatrix();
+    // the plane: level, facing the center, a little below the line of sight
+    tmpV.set(-camera.position.x, 0, -camera.position.z).normalize();
+    ship.quaternion.setFromAxisAngle(WORLD_UP, Math.atan2(-tmpV.x, -tmpV.z));
+    ship.position.copy(camera.position).addScaledVector(tmpV, MENU_PLANE_AHEAD);
+    ship.position.y -= MENU_PLANE_BELOW;
+    shipModel.rotation.y += dt * ((Math.PI * 2) / CONFIG.menuSpinTime);
     return;
   }
 

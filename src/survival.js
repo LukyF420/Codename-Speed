@@ -577,7 +577,7 @@ function hunterWeapons(npc, dt) {
       tmpB.z += (Math.random() - 0.5) * 2 * spread;
       fireBullet(muzzle, tmpB.normalize(), npc.vel);
     }
-    beep(240 + Math.random() * 40, 0.035, 'square', 0.025 * loud);
+    beep(240 + Math.random() * 40, 0.035, 'square', 0.025 * loud, 'guns');
     h.burst += CONFIG.hunterGunInterval;
     if (h.burst >= CONFIG.hunterBurst) { h.burst = 0; h.pause = CONFIG.hunterBurstPause; }
   } else if (w === 'rocket') {
@@ -587,7 +587,7 @@ function hunterWeapons(npc, dt) {
     h.rocketCd = CONFIG.hunterRocketInterval;
     const m = npc.skin.muzzles[h.muzzleIndex++ % npc.skin.muzzles.length];
     launchRocket(muzzleToWorld(npc, m, muzzle), h.dir);
-    beep(300, 0.3, 'sawtooth', 0.08 * loud);
+    beep(300, 0.3, 'sawtooth', 0.08 * loud, 'guns');
   } else if (w === 'laser') {
     h.laserT -= dt;
     if (h.laserT <= 0) {

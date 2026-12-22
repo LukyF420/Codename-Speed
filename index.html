@@ -66,6 +66,17 @@
     @keyframes blink { to { visibility: hidden; } }
     #menu { position: absolute; inset: 0; text-align: center; }
     #menu [data-screen] { display: none; }
+    #soundpanel {
+      position: absolute; left: 32px; bottom: 28px; pointer-events: auto; text-align: left;
+      display: grid; grid-template-columns: auto 130px; gap: 6px 12px; align-items: center;
+      padding: 10px 14px; font: 600 15px "Segoe UI", system-ui, sans-serif;
+      background: rgba(10, 16, 40, 0.6); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px;
+    }
+    #soundpanel h3 { grid-column: 1 / -1; margin: 0; font-size: 13px; letter-spacing: 3px; opacity: 0.8; }
+    #soundpanel label { cursor: pointer; white-space: nowrap; }
+    #soundpanel input { cursor: pointer; accent-color: #ffd200; margin: 0 6px 0 0; vertical-align: middle; }
+    #soundpanel input[type=range] { width: 130px; margin: 0; }
+    #soundpanel input:disabled { opacity: 0.35; cursor: default; }
     #menu button, #nameinput {
       pointer-events: auto; padding: 8px 22px; margin: 0 8px;
       font: 600 20px "Segoe UI", system-ui, sans-serif; color: #fff;
@@ -201,6 +212,13 @@
     <div id="reward"></div>
     <div id="menu">
       <div id="title">SPEED</div>
+      <!-- sound settings: on every menu screen (wired up in menu.js) -->
+      <div id="soundpanel">
+        <h3>SOUND</h3>
+        <label><input type="checkbox" data-sound="wind"> Wind</label><input type="range" min="0" max="150" step="5" data-vol="wind" aria-label="Wind volume">
+        <label><input type="checkbox" data-sound="guns"> Guns</label><input type="range" min="0" max="150" step="5" data-vol="guns" aria-label="Guns volume">
+        <label><input type="checkbox" data-sound="effects"> Effects</label><input type="range" min="0" max="150" step="5" data-vol="effects" aria-label="Effects volume">
+      </div>
       <!-- one block per menu screen, switched by showScreen() in menu.js -->
       <div data-screen="name">
         <form id="nameform" class="menubox" autocomplete="off">

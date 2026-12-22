@@ -1,6 +1,41 @@
 // Menu screens and player name. (What happens inside the lobby screens: lobby.js)
 import { state } from './state.js';
-import { menuScreens, nameForm, nameInput, nameHintEl, pilotNameEls } from './dom.js';
+import { initAudio, audio, soundSettings, setSound, beep } from './audio.js';
+import { menuScreens, nameForm, nameInput, nameHintEl, pilotNameEls, soundChecks, soundSliders } from './dom.js';
+
+// ============================================================================
+// Sound settings (bottom left on every menu screen): on / off + volume for wind, guns, effects
+// ============================================================================
+function showSoundSettings() {
+  for (const box of soundChecks) box.checked = soundSettings[box.dataset.sound].on;
+  for (const bar of soundSliders) {
+    bar.value = Math.round(soundSettings[bar.dataset.vol].vol * 100);
+    bar.disabled = !soundSettings[bar.dataset.vol].on;
+  }
+}
+// a short sample of the channel, so you hear what you set
+function testSound(channel) {
+  initAudio(); // (a click counts as a user gesture: audio may start)
+  if (audio.ctx.state === 'suspended') audio.ctx.resume();
+  if (channel === 'guns') [0, 70, 140].forEach((ms) => setTimeout(() => beep(190, 0.05, 'square', 0.035, 'guns'), ms));
+  if (channel === 'effects') beep(880, 0.2, 'triangle', 0.15);
+}
+for (const box of soundChecks) {
+  box.addEventListener('change', () => {
+    setSound(box.dataset.sound, { on: box.checked });
+    showSoundSettings();
+    box.blur(); // keys go back to the game (a focused input swallows them)
+    if (box.checked) testSound(box.dataset.sound);
+  });
+}
+for (const bar of soundSliders) {
+  bar.addEventListener('input', () => setSound(bar.dataset.vol, { vol: Number(bar.value) / 100 }));
+  bar.addEventListener('change', () => {
+    bar.blur();
+    testSound(bar.dataset.vol);
+  });
+}
+showSoundSettings();
 
 // ============================================================================
 // Player name (saved in localStorage 'speed.name')

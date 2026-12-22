@@ -401,7 +401,7 @@ export function updateWeapons(dt) {
         // every gun aims at the convergence point (the Twin's two guns meet there)
         fireBullet(muzzleWorld, shotDir.subVectors(aimPoint, muzzleWorld).normalize(), color, shipVel);
       }
-      beep(170 + Math.random() * 40, 0.05, 'square', 0.035);
+      beep(170 + Math.random() * 40, 0.05, 'square', 0.035, 'guns');
     }
   }
 
@@ -413,7 +413,7 @@ export function updateWeapons(dt) {
       const target = weapon.locked ? weapon.lockTarget : null;
       launchRocket(muzzleToWorld(m, muzzleWorld), forward, target, p.fx, state.speed);
       if (combat.rocketFired) combat.rocketFired(target);
-      beep(320, 0.25, 'sawtooth', 0.08);
+      beep(320, 0.25, 'sawtooth', 0.08, 'guns');
     }
   } else {
     resetLock();
@@ -501,7 +501,7 @@ export function showRemoteFire(shooter, dt) {
       fireBullet(remoteMuzzle, shotDir, p.tracer, remoteVel, false);
     }
     const loud = clamp(1 - shooter.pos.distanceTo(ship.position) / 900, 0.05, 1);
-    beep(170 + Math.random() * 40, 0.05, 'square', 0.03 * loud);
+    beep(170 + Math.random() * 40, 0.05, 'square', 0.03 * loud, 'guns');
   }
   const laser = firing && p.weapon === 'laser';
   if (laser && !shooter.beam) shooter.beam = makeRemoteBeam(p.fx);
@@ -539,7 +539,7 @@ export function launchRemoteRocket(shooter, target) {
   remoteDir.set(0, 0, -1).applyQuaternion(shooter.root.quaternion);
   launchRocket(remoteMuzzle, remoteDir, target, p.fx, shooter.vel.length(), false);
   const loud = clamp(1 - shooter.pos.distanceTo(ship.position) / 900, 0.05, 1);
-  beep(320, 0.25, 'sawtooth', 0.07 * loud);
+  beep(320, 0.25, 'sawtooth', 0.07 * loud, 'guns');
 }
 
 export function resetWeapons() {

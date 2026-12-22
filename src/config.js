@@ -234,6 +234,13 @@ export const CONFIG = {
   // Misc
   countdown: 3,
   menuSpinTime: 12,        // seconds per full turn of the plane in the menu
+  // menu background: the camera circles the city just inside the world border, looking at the center
+  menuOrbitRadius: 2750,   // m from the center (border: 3000; the walls glow brighter within 200 m)
+  menuOrbitHeight: 260,    // m
+  menuOrbitTime: 240,      // s per lap (slow sideways drift)
+  menuLookHeight: 120,     // m: the point above the center it looks at
+  // sound settings (menu, bottom left; saved in localStorage 'speed.sound'). volume 0..1.5
+  soundDefaults: { wind: { on: true, vol: 1 }, guns: { on: true, vol: 1 }, effects: { on: true, vol: 1 } },
   crashInvulnerable: 1.5,
   fogNear: 150,
   fogFar: 1500,

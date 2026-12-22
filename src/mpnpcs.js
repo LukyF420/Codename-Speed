@@ -231,7 +231,7 @@ function showNpcFire(dt) {
         dir.z += (Math.random() - 0.5) * 2 * spread;
         fireBullet(muzzle, dir.normalize(), v.vel, v.id);
       }
-      beep(240 + Math.random() * 40, 0.035, 'square', 0.025 * loudness(v));
+      beep(240 + Math.random() * 40, 0.035, 'square', 0.025 * loudness(v), 'guns');
     } else if (w === 'laser') {
       if (on && !v.npcBeam) v.npcBeam = makeBeam();
       if (!v.npcBeam) continue;
@@ -262,7 +262,7 @@ export function npcRocket(k, to) {
   muzzleOf(v, v.plane.muzzles[v.muzzleIndex % v.plane.muzzles.length], muzzle);
   const target = to === lobby.me ? selfTarget : others.get(to) ?? null;
   launchRocket(muzzle, noseOf(v, dir), target, k);
-  beep(300, 0.3, 'sawtooth', 0.08 * loudness(v));
+  beep(300, 0.3, 'sawtooth', 0.08 * loudness(v), 'guns');
 }
 
 // per frame in a Dogfight. now: time of this frame in ms
