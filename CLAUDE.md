@@ -56,13 +56,15 @@ src/effects.js      speed lines, explosions, per-frame visual effects
 src/npcs.js         NPC planes: paths, movement, view markers, damage
 src/survival.js     Survival: hunter AI + obstacle avoidance, hunter weapons, player health, levels,
                     health packs + boost packs
-src/weapons.js      machine guns, rockets + lock-on, laser
+src/weapons.js      machine guns, rockets + lock-on, laser; the other players' shots (only drawn)
+src/players.js      multiplayer: the other players' planes (states, smoothing)
 src/hud.js          HUD text, plane dropdown, crosshairs, NPC markers, Survival HUD + edge arrows
 src/menu.js         menu screens (name, main, Singleplayer, Multiplayer) + player name
 src/net.js          multiplayer connections (PeerJS): host, guest, heartbeat
-src/players.js      multiplayer: the other players' planes (states, smoothing)
-src/lobby.js        multiplayer lobby: create / join, player list, NPC settings, invite link,
+src/lobby.js        multiplayer lobby: create / join, player list, match + NPC settings, invite link,
                     start / end of a flight
+src/dogfight.js     multiplayer Dogfight: hits, health, kills, match time, shared packs, respawn,
+                    kill feed + ranking
 src/main.js         entry point: input, game flow, flight physics, camera, main loop
 lib/three.module.js Three.js r170 (do not edit)
 lib/peerjs.min.js   PeerJS 1.5.5 (do not edit)
@@ -70,7 +72,9 @@ lib/*-LICENSE.txt   their licence texts (must stay with them)
 .nojekyll           GitHub Pages: serve the files as they are
 ```
 
-Imports only go "downward" in that list (no circular imports); nothing imports `main.js`.
+A file only imports files listed above it (no circular imports); nothing imports `main.js`.
+Where a file above needs something from below, the lower file fills a hook (e.g. `combat` in
+weapons.js, `packHook` in survival.js, `connectGame` / `connectMatch` in lobby.js).
 
 ## Menu
 
@@ -95,7 +99,9 @@ Lobby (built):
 - Esc doesn't leave the lobby (it would end it for everyone), only the button does.
 - Values: Multiplayer block in `CONFIG`.
 
-Flying together (built, `state.multi`, no weapons and no NPC planes yet):
+Flying together (built, `state.multi`, no NPC planes yet):
+- The host picks the match in the lobby (`lobby.match`): Dogfight 3 / 5 / 10 min / no limit
+  (default 5) or "Fly together" (no weapons). It can't change while a flight runs.
 - The host starts it for everyone (`lobby.flight`); guests can join later. Each player has a `slot`
   (0-7): color and place in the start formation. R: a guest goes back to the lobby, the host has to
   press it twice (ends it for all).
@@ -103,13 +109,35 @@ Flying together (built, `state.multi`, no weapons and no NPC planes yet):
   unreliable channel; the host passes it on as messages arrive (not per frame), so it also works
   while the host's tab is hidden.
 - The others are shown `netDelay` (100 ms) in the past along a smooth curve between two states.
-  At top speed a plane is really ~40 m or more ahead of where you see it: Dogfight must handle that.
+  At top speed a plane is really ~40 m or more ahead of where you see it: that's why in a Dogfight
+  the shooter's screen decides hits.
 - No state for `netAwayTime` = "away", the plane disappears. A respawn raises the jump counter, so
   the others don't see the plane glide there.
-- Players fly through each other; everyone has their own boost packs.
+- Fly together: players fly through each other; everyone has their own boost packs.
+
+Dogfight (built, `state.dogfight`, dogfight.js; values: Dogfight block in `CONFIG`):
+- Every plane has its weapon (aim assist + lock-on work on players). Damage against players is
+  `dogfightDamage` (50 %) of the Singleplayer damage; 100 health. Most kills wins.
+- **The shooter's game decides hits** (you hit what you see, i.e. the plane ~100 ms in the past).
+  Own hits are collected and sent to the host every 100 ms (`hit`). The host keeps everyone's
+  health, kills, deaths and the time, checks what arrives (damage per message capped at
+  `dogfightMaxHit`), and sends `hp` to the victim, `kill` + `score` to everyone.
+- Shot down (host's `kill`) or crashed (own `crash` to the host): explode, back after 3 s at the
+  boulevard crossing farthest from the others, flying along the boulevard, full health, 2 s
+  protection (blinking, can't be hit; firing ends it). A crash within 5 s of a hit = the hitter's
+  kill. Ramming a player (local check) blows up both, no kill; the host only accepts it if it
+  also saw the two planes within 150 m.
+- Others' shots are only drawn: the FIRING flag in the plane state (guns: tracers at their rate,
+  laser: beam), rockets as a `rocket` message (homing on its target on every screen; the target
+  gets the "MISSILE" warning). They hit nothing on your screen.
+- Boost + health packs are shared: an own pickup (`pack`) is shown at once and sent to the host,
+  who keeps the return times and tells the others (late joiners get `packs`).
+- Time runs on the host (also while its tab is hidden: setInterval). At the end, or when the
+  host presses R twice, everyone sees the final ranking for 8 s, then all are back in the lobby.
+- HUD: health bar, match time (top), kill feed (top right), kills in the player list, ranking
+  while Tab is held.
 
 Planned, not built yet:
-- Dogfight, max 8 players, shared boost packs.
 - NPCs are optional and configured by the host in the lobby (number 0-8, easy / normal / hard).
   An NPC hunts the player nearest to it and switches when another player gets closer (with a
   small margin, so it doesn't flip-flop).
@@ -248,5 +276,5 @@ Main menu: Enter = Singleplayer, M = Multiplayer, N = change name. Singleplayer 
 O = Open World, S = Survival, A / D = switch plane, Esc = back. R returns to the Singleplayer menu
 from any flight.
 WASD / arrow keys to steer, Shift or Space to boost, Ctrl or right mouse button to brake,
-F or left mouse button to fire.
+F or left mouse button to fire. Dogfight: hold Tab for the ranking.
 W / Arrow Up = nose down, S / Arrow Down = nose up (inverted, flight-sim style — intentional).

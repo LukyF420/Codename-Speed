@@ -180,7 +180,7 @@ export const CONFIG = {
   edgeArrowRange: 800,     // m: off-screen hunters closer than this get a red arrow at the screen edge
 
   // Multiplayer
-  netVersion: 2,           // raise it whenever the messages between players change
+  netVersion: 3,           // raise it whenever the messages between players change
   netPing: 2,              // s between two "still here" messages
   netTimeout: 12,          // s without any message = connection lost
   netJoinTimeout: 20,      // s to reach the host before giving up
@@ -192,6 +192,19 @@ export const CONFIG = {
   lobbyMaxPlayers: 8,      // including the host
   lobbyNpcMax: 8,
   lobbyNpcLevels: ['easy', 'normal', 'hard'],
+
+  // Dogfight (multiplayer): the shooter's own game decides hits, the host keeps health + score
+  dogfightLengths: [3, 5, 10, 0], // minutes the host can choose (0 = no limit)
+  dogfightDefault: 5,      // minutes, preselected in the lobby
+  dogfightHealth: 100,
+  dogfightDamage: 0.5,     // × the Singleplayer damage of every weapon (a rocket: 50)
+  dogfightRespawn: 3,      // s from being shot down / crashing to the respawn
+  dogfightProtect: 2,      // s of protection after a (re)spawn: blinking, can't be hit; firing ends it
+  dogfightCrashCredit: 5,  // s: a crash this soon after being hit counts as the hitter's kill
+  dogfightResultTime: 8,   // s the final ranking is shown before everyone is back in the lobby
+  dogfightHitSend: 100,    // ms: own hits are collected and sent to the host this often
+  dogfightMaxHit: 60,      // the host ignores more damage than this in one message
+  dogfightFeedTime: 5,     // s a line stays in the kill feed
 
   // Misc
   countdown: 3,

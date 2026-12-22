@@ -13,9 +13,11 @@ import { updateWeapons, resetWeapons } from './weapons.js';
 import { setMessage, updateHud, drawCrosshair, refreshSkinOptions, showReward, formatTime, setSurvivalBest } from './hud.js';
 import { unlock } from './rewards.js';
 import { showScreen, menuKey } from './menu.js';
-import { updateLobby, connectGame, leaveFlight, mySlot } from './lobby.js';
-import { updatePlayers, resetPlayers, playerSpawn, countJump } from './players.js';
-import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoostPacks, updateBoostPacks } from './survival.js';
+import { lobby, updateLobby, connectGame, leaveFlight, mySlot } from './lobby.js';
+import { others, updatePlayers, resetPlayers, playerSpawn, countJump } from './players.js';
+import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoostPacks, updateBoostPacks,
+  showHealthPacks, fullHealth } from './survival.js';
+import { dogfightHooks, beginDogfight, stopDogfight, updateDogfight, reportCrash, respawnPoint } from './dogfight.js';
 
 // ============================================================================
 // Input
@@ -47,6 +49,7 @@ window.addEventListener('keydown', (e) => {
     startGame(startRace ? 'race' : 'open', startSurvival);
   }
   if (e.code === 'Space') e.preventDefault();
+  if (e.code === 'Tab' && state.mode !== 'ready') e.preventDefault(); // Dogfight: hold for the ranking
   // Ctrl = air brake: stop Ctrl+A / S / D (select all / save / bookmark) from reaching the browser.
   // Ctrl+W (close tab) can't be blocked by a web page - that's why the right mouse button brakes too.
   if (e.ctrlKey && (e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD')) e.preventDefault();
@@ -117,6 +120,8 @@ function restart() {
   state.shake = 0;
   state.kills = 0;
   state.survival = false;
+  if (state.dogfight) stopDogfight();
+  state.dogfight = false;
   state.multi = false;
   resetPlayers();
   stopAllExplosions();
@@ -133,9 +138,11 @@ function restart() {
 }
 
 // survival: true = Survival mode (open world map, the NPCs hunt you)
-// multi: true = flying together with the other players of the lobby (open world map)
+// multi: true = flying together with the other players of the lobby (open world map),
+// with weapons if the host chose a Dogfight
 function startGame(world, survival = false, multi = false) {
   state.multi = multi;
+  state.dogfight = multi && lobby.match.dogfight;
   menuEl.style.display = 'none';
   skinSelect.blur(); // W/S/arrows must not change the dropdown during flight
   shipModel.rotation.y = 0; // undo the menu spin
@@ -149,9 +156,17 @@ function startGame(world, survival = false, multi = false) {
   resetBoostPacks(world === 'open'); // boost packs: Open World + Survival
   if (multi) { hideNpcs(); resetPlayers(); }
   else if (!survival && world === 'open') resetNpcs();
+  if (state.dogfight) {
+    showHealthPacks(true);
+    state.invulnerable = CONFIG.dogfightProtect;
+    beginDogfight();
+  }
   state.mode = 'countdown';
   state.countdown = CONFIG.countdown;
 }
+
+// Dogfight: shot down or rammed (the host already knows)
+dogfightHooks.explode = () => { if (state.mode === 'playing') crash(false); };
 
 // multiplayer flight: started / ended by the lobby
 connectGame({
@@ -163,10 +178,12 @@ connectGame({
   stop: restart, // back to the lobby screen
 });
 
-// Crash anywhere: blow up, then respawn after CONFIG.explosionTime (see updateFlight)
-function crash() {
+// Crash anywhere: blow up, then respawn after CONFIG.explosionTime (see updateFlight).
+// Dogfight: report = tell the host (not when the host's message caused it); ram = id of the rammed player
+function crash(report = true, ram = -1) {
+  if (state.dogfight && report) reportCrash(ram);
   triggerExplosion(ship.position, forward.clone().multiplyScalar(state.speed));
-  state.exploding = CONFIG.explosionTime;
+  state.exploding = state.dogfight ? CONFIG.dogfightRespawn : CONFIG.explosionTime;
   state.speed = 0;
   state.boosting = false;
   state.braking = false;
@@ -208,9 +225,15 @@ function checkSurvivalLevel() {
 }
 
 function respawn() {
+  if (state.dogfight) { // far away from the others, full health
+    const spot = respawnPoint();
+    state.checkpoint.pos.copy(spot.pos);
+    state.checkpoint.dir.copy(spot.dir);
+    state.health = fullHealth();
+  }
   placeShip(state.checkpoint.pos, state.checkpoint.dir);
   state.speed = plane().cruise * 0.4;
-  state.invulnerable = CONFIG.crashInvulnerable;
+  state.invulnerable = state.dogfight ? CONFIG.dogfightProtect : CONFIG.crashInvulnerable;
   snapCamera();
 }
 
@@ -318,6 +341,12 @@ function updateFlight(dt) {
       }
     }
     if (hit) { crash(); return; }
+    // Dogfight: ramming another player blows up both (nobody gets a kill)
+    if (state.dogfight) {
+      for (const o of others.values()) {
+        if (o.alive && o.pos.distanceTo(p) < CONFIG.npcHitRadius + 1.5) { crash(true, o.id); return; }
+      }
+    }
   }
 
   // --- rings (race only): detect crossing of the next ring's plane between frames ---
@@ -471,10 +500,11 @@ function tick() {
     }
   } else if (state.multi) {
     updatePlayers(dt, clock.oldTime); // (oldTime: when this frame started, in ms)
+    if (state.dogfight) updateDogfight(dt);
   } else if (state.world === 'open') {
     updateNpcs(dt);
   }
-  if (!state.multi) updateWeapons(dt); // no weapons while flying together
+  if (!state.multi || state.dogfight) updateWeapons(dt); // no weapons while just flying together
   updateCamera(dt);
   if (state.world === 'open' && !state.multi && (state.mode === 'playing' || state.mode === 'finished')) updateNpcSpotting(dt);
   if (state.world === 'open' && !state.survival && !state.multi && state.mode !== 'ready') checkKillRewards(); // not in Survival

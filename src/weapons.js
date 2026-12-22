@@ -24,6 +24,20 @@ const shotDir = new THREE.Vector3();
 
 const obstaclesNow = () => (state.world === 'race' ? raceGrid : cityGrid); // lookup grid
 
+// Who can be shot: the NPC planes, or in a Dogfight the other players (dogfight.js fills `players`
+// and handles their hits). A target has pos, vel and alive.
+const NO_TARGETS = [];
+export const combat = {
+  players: null,        // Dogfight: the other players, else null
+  hitPlayer: null,      // (player, damage) a hit on a player
+  rocketFired: null,    // (target or null) an own rocket was launched
+};
+const targets = () => combat.players ?? (state.world === 'open' ? npcs : NO_TARGETS);
+function hitTarget(t, amount, quiet = false) {
+  if (combat.players) combat.hitPlayer(t, amount, quiet);
+  else damageNpc(t, amount, quiet);
+}
+
 // is p inside the ground, a pillar or a building?
 function pointBlocked(p) {
   return p.y < 0 || obstaclesNow().pointHits(p.x, p.y, p.z);
@@ -47,7 +61,7 @@ const MAX_BULLETS = 300;
 const TRACER_LEN = 14;
 const bullets = Array.from({ length: MAX_BULLETS }, () => ({
   active: false, life: 0, pos: new THREE.Vector3(), prev: new THREE.Vector3(),
-  vel: new THREE.Vector3(), color: new THREE.Color(),
+  vel: new THREE.Vector3(), color: new THREE.Color(), own: true,
 }));
 const bulletPositions = new Float32Array(MAX_BULLETS * 6);
 const bulletColors = new Float32Array(MAX_BULLETS * 6);
@@ -61,14 +75,17 @@ const bulletLines = new THREE.LineSegments(bulletGeo, new THREE.LineBasicMateria
 bulletLines.frustumCulled = false;
 scene.add(bulletLines);
 
-function fireBullet(origin, dir, color) {
+// baseVel: the shooting plane's velocity. own: false = another player's bullet (only drawn, hits
+// nothing: their own game decides what they hit)
+function fireBullet(origin, dir, color, baseVel, own = true) {
   const b = bullets.find((x) => !x.active);
   if (!b) return;
   b.active = true;
+  b.own = own;
   b.life = CONFIG.bulletLife;
   b.pos.copy(origin);
   b.prev.copy(origin);
-  b.vel.copy(dir).multiplyScalar(CONFIG.bulletSpeed).addScaledVector(forward, state.speed);
+  b.vel.copy(dir).multiplyScalar(CONFIG.bulletSpeed).add(baseVel);
   b.color.setHex(color);
 }
 
@@ -80,10 +97,10 @@ function updateBullets(dt) {
     b.prev.copy(b.pos);
     b.pos.addScaledVector(b.vel, dt);
     let dead = b.life <= 0;
-    if (!dead && state.world === 'open') {
-      for (const npc of npcs) {
-        if (npc.alive && segmentPointDistance(b.prev, b.pos, npc.pos) < CONFIG.npcHitRadius) {
-          damageNpc(npc, CONFIG.bulletDamage);
+    if (!dead && b.own) {
+      for (const t of targets()) {
+        if (t.alive && segmentPointDistance(b.prev, b.pos, t.pos) < CONFIG.npcHitRadius) {
+          hitTarget(t, CONFIG.bulletDamage);
           dead = true;
           break;
         }
@@ -109,7 +126,7 @@ function updateBullets(dt) {
 }
 
 // --- rockets: pooled meshes with a flame glow; home in on a locked target ---
-const MAX_ROCKETS = 8;
+const MAX_ROCKETS = 24; // (Dogfight: the other players' rockets too)
 const rocketGeo = new THREE.CylinderGeometry(0.15, 0.15, 1.6, 8).rotateX(Math.PI / 2); // along Z
 const rocketMat = paint(0xe8e8e8, 0.5, 0.4);
 const rockets = Array.from({ length: MAX_ROCKETS }, () => {
@@ -124,21 +141,23 @@ const rockets = Array.from({ length: MAX_ROCKETS }, () => {
   group.add(flame);
   group.visible = false;
   scene.add(group);
-  return { group, body, flame, active: false, pos: group.position, prev: new THREE.Vector3(), dir: new THREE.Vector3(), speed: 0, life: 0, target: null };
+  return { group, body, flame, active: false, own: true, pos: group.position, prev: new THREE.Vector3(), dir: new THREE.Vector3(), speed: 0, life: 0, target: null };
 });
 
-// fx: the plane's weapon effect colors (gold planes: gold rocket + flame)
-function launchRocket(origin, dir, target, fx) {
+// fx: the plane's weapon effect colors (gold planes: gold rocket + flame). speed: the shooter's speed.
+// own: false = another player's rocket (only drawn; it blows up when it reaches its target)
+function launchRocket(origin, dir, target, fx, speed, own = true) {
   const r = rockets.find((x) => !x.active);
   if (!r) return;
   r.body.material = fx.rocketMat || rocketMat;
   r.flame.material.color.setHex(fx.flame);
   r.active = true;
+  r.own = own;
   r.group.visible = true;
   r.pos.copy(origin);
   r.prev.copy(origin);
   r.dir.copy(dir);
-  r.speed = CONFIG.rocketSpeed + state.speed * 0.5;
+  r.speed = CONFIG.rocketSpeed + speed * 0.5;
   r.life = CONFIG.rocketLife;
   r.target = target;
 }
@@ -173,18 +192,30 @@ function updateRockets(dt) {
     r.pos.addScaledVector(r.dir, r.speed * dt);
     r.group.lookAt(rocketLook.copy(r.pos).sub(r.dir)); // +Z backward
     let done = false;
-    if (state.world === 'open') {
-      for (const npc of npcs) {
-        if (npc.alive && segmentPointDistance(r.prev, r.pos, npc.pos) < CONFIG.npcHitRadius + 1) {
-          damageNpc(npc, CONFIG.rocketDamage);
+    if (r.own) {
+      for (const t of targets()) {
+        if (t.alive && segmentPointDistance(r.prev, r.pos, t.pos) < CONFIG.npcHitRadius + 1) {
+          hitTarget(t, CONFIG.rocketDamage);
           done = true;
           break;
         }
       }
+    } else if (r.target && r.target.alive) { // another player's rocket: blows up at its target
+      done = segmentPointDistance(r.prev, r.pos, r.target.pos) < CONFIG.npcHitRadius + 1;
     }
     if (done || pointBlocked(r.pos)) removeRocket(r, true);
   }
 }
+
+// Dogfight: the own plane as a target of the others' rockets
+export const selfTarget = {
+  pos: ship.position,
+  get alive() { return state.exploding === 0 && (state.mode === 'playing' || state.mode === 'finished'); },
+};
+// another player's rocket chases you (MISSILE warning)
+export const rocketAtMe = () => selfTarget.alive && rockets.some(
+  (r) => r.active && !r.own && r.target === selfTarget && r.pos.distanceTo(ship.position) < CONFIG.edgeArrowRange,
+);
 
 // Stingray lock-on: a target within lockRange that stays inside the lock cone for lockTime.
 // Once locked, the cone is twice as wide so the lock doesn't drop at the slightest wobble.
@@ -192,15 +223,13 @@ function updateLock(dt) {
   const cone = THREE.MathUtils.degToRad(CONFIG.lockConeDeg);
   let best = null;
   let bestAngle = Infinity;
-  if (state.world === 'open') {
-    for (const npc of npcs) {
-      if (!npc.alive) continue;
-      shotDir.subVectors(npc.pos, ship.position);
-      if (shotDir.length() > CONFIG.lockRange) continue;
-      const angle = forward.angleTo(shotDir);
-      const limit = npc === weapon.lockTarget && weapon.locked ? cone * 2 : cone;
-      if (angle <= limit && angle < bestAngle) { best = npc; bestAngle = angle; }
-    }
+  for (const t of targets()) {
+    if (!t.alive) continue;
+    shotDir.subVectors(t.pos, ship.position);
+    if (shotDir.length() > CONFIG.lockRange) continue;
+    const angle = forward.angleTo(shotDir);
+    const limit = t === weapon.lockTarget && weapon.locked ? cone * 2 : cone;
+    if (angle <= limit && angle < bestAngle) { best = t; bestAngle = angle; }
   }
   if (best && best === weapon.lockTarget) {
     weapon.lockTime += dt;
@@ -247,8 +276,9 @@ scene.add(laserFlash);
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 
-// first thing the laser hits within maxDist: { dist, npc, hit }
-function laserCast(origin, dir, maxDist) {
+// first thing the laser hits within maxDist: { dist, npc (the target hit), hit }.
+// withTargets: false = only buildings + ground (another player's beam, only drawn)
+function laserCast(origin, dir, maxDist, withTargets = true) {
   let best = maxDist;
   let hitNpc = null;
   let hit = false;
@@ -258,10 +288,10 @@ function laserCast(origin, dir, maxDist) {
   }
   const t = obstaclesNow().rayHit(origin, dir, best);
   if (t !== null && t < best) { best = t; hit = true; }
-  if (state.world === 'open') {
+  if (withTargets) {
     const r = CONFIG.npcHitRadius + CONFIG.laserBeamRadius; // the beam has a little width
     const r2 = r * r;
-    for (const npc of npcs) { // ray vs. sphere
+    for (const npc of targets()) { // ray vs. sphere
       if (!npc.alive) continue;
       shotDir.subVectors(npc.pos, origin);
       const tc = shotDir.dot(dir);
@@ -291,7 +321,7 @@ function findAssistTarget(range) {
   zoneCenter.copy(ship.position).addScaledVector(forward, CONFIG.gunConverge).project(camera);
   let best = null;
   let bestScore = Infinity;
-  for (const npc of npcs) {
+  for (const npc of targets()) {
     if (!npc.alive || npc.pos.distanceTo(ship.position) > range) continue;
     assistV.copy(npc.pos).project(camera);
     if (assistV.z >= 1) continue; // behind the camera
@@ -333,21 +363,25 @@ const laserDir = new THREE.Vector3();
 // --- the per-frame weapon update ---
 export function updateWeapons(dt) {
   const p = plane();
-  const canFire = (state.mode === 'playing' || state.mode === 'finished') && state.exploding === 0;
+  const canFire = (state.mode === 'playing' || state.mode === 'finished') && state.exploding === 0 && !state.matchOver;
   const trigger = canFire && (keys.has('KeyF') || pointer.fire);
   forward.set(0, 0, -1).applyQuaternion(ship.quaternion);
   updateAim(p, dt); // sets aimPoint (crosshair): straight ahead, or on the assist target
   weapon.cooldown = Math.max(0, weapon.cooldown - dt);
+  const guns = p.weapon === 'gun' || p.weapon === 'twin';
+  // Dogfight: firing ends the protection after a respawn
+  if (trigger && state.dogfight && (guns || p.weapon === 'rocket' || !weapon.overheated)) state.invulnerable = 0;
 
-  if (p.weapon === 'gun' || p.weapon === 'twin') {
+  if (guns) {
     if (trigger && weapon.cooldown === 0) {
       weapon.cooldown = p.weapon === 'gun' ? CONFIG.gunInterval : CONFIG.twinInterval;
       // gold planes: every other volley is white-gold, so the stream sparkles
       const color = p.fx.tracer2 && weapon.volleys++ % 2 ? p.fx.tracer2 : p.tracer;
+      shipVel.copy(forward).multiplyScalar(state.speed);
       for (const m of p.muzzles) {
         muzzleToWorld(m, muzzleWorld);
         // every gun aims at the convergence point (the Twin's two guns meet there)
-        fireBullet(muzzleWorld, shotDir.subVectors(aimPoint, muzzleWorld).normalize(), color);
+        fireBullet(muzzleWorld, shotDir.subVectors(aimPoint, muzzleWorld).normalize(), color, shipVel);
       }
       beep(170 + Math.random() * 40, 0.05, 'square', 0.035);
     }
@@ -358,7 +392,9 @@ export function updateWeapons(dt) {
     if (trigger && weapon.cooldown === 0) {
       weapon.cooldown = CONFIG.rocketCooldown;
       const m = p.muzzles[weapon.muzzleIndex++ % p.muzzles.length];
-      launchRocket(muzzleToWorld(m, muzzleWorld), forward, weapon.locked ? weapon.lockTarget : null, p.fx);
+      const target = weapon.locked ? weapon.lockTarget : null;
+      launchRocket(muzzleToWorld(m, muzzleWorld), forward, target, p.fx, state.speed);
+      if (combat.rocketFired) combat.rocketFired(target);
       beep(320, 0.25, 'sawtooth', 0.08);
     }
   } else {
@@ -388,7 +424,7 @@ export function updateWeapons(dt) {
     const res = laserCast(muzzleWorld, laserDir, CONFIG.laserRange);
     weapon.laserOnTarget = !!res.npc;
     if (laserOn) {
-      if (res.npc) damageNpc(res.npc, CONFIG.laserDps * dt, true);
+      if (res.npc) hitTarget(res.npc, CONFIG.laserDps * dt, true);
       laserGroup.position.copy(muzzleWorld);
       laserGroup.quaternion.setFromUnitVectors(Y_AXIS, laserDir);
       laserGlow.material.color.setHex(p.fx.glow); // violet, or molten gold for the Gold Halo
@@ -412,9 +448,95 @@ export function updateWeapons(dt) {
   laserFlash.visible = laserGroup.visible;
   if (!laserGroup.visible) laserImpact.visible = false;
   setLaserSound(laserGroup.visible);
+  state.firing = laserGroup.visible || (guns && trigger); // the others see it (players.js)
 
   updateBullets(dt);
   updateRockets(dt);
+}
+
+// ============================================================================
+// Dogfight: the other players' weapons, only drawn (their own game decides what they hit).
+// shooter = another player (players.js): pos, vel, root (rotation), plane (skin), firing, shown
+// ============================================================================
+const shipVel = new THREE.Vector3();
+const remoteMuzzle = new THREE.Vector3();
+const remoteDir = new THREE.Vector3();
+const remoteVel = new THREE.Vector3();
+
+function remoteMuzzleToWorld(shooter, m, out) {
+  return out.copy(m).applyQuaternion(shooter.root.quaternion).add(shooter.pos);
+}
+
+// a laser beam for another player (made the first time it fires)
+function makeRemoteBeam(fx) {
+  const group = new THREE.Group();
+  const mat = (color, opacity) => new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const core = new THREE.Mesh(beamGeo, mat(0xffffff, 0.95));
+  const glow = new THREE.Mesh(beamGeo, mat(fx.glow, 0.45));
+  const haze = new THREE.Mesh(beamGeo, mat(fx.haze, 0.16));
+  group.add(core, glow, haze);
+  group.visible = false;
+  scene.add(group);
+  return { group, core, glow, haze };
+}
+
+// per frame for every other player in a Dogfight
+export function showRemoteFire(shooter, dt) {
+  const p = shooter.plane;
+  const firing = shooter.shown && !shooter.exploding && shooter.firing && p;
+  shooter.gunCd = Math.max(0, (shooter.gunCd ?? 0) - dt);
+  if (firing && (p.weapon === 'gun' || p.weapon === 'twin') && shooter.gunCd === 0) {
+    shooter.gunCd = p.weapon === 'gun' ? CONFIG.gunInterval : CONFIG.twinInterval;
+    remoteDir.set(0, 0, -1).applyQuaternion(shooter.root.quaternion);
+    remoteVel.copy(shooter.vel);
+    for (const m of p.muzzles) {
+      // aimed at the convergence point straight ahead (their aim assist isn't sent)
+      remoteMuzzleToWorld(shooter, m, remoteMuzzle);
+      shotDir.copy(shooter.pos).addScaledVector(remoteDir, CONFIG.gunConverge).sub(remoteMuzzle).normalize();
+      fireBullet(remoteMuzzle, shotDir, p.tracer, remoteVel, false);
+    }
+    const loud = clamp(1 - shooter.pos.distanceTo(ship.position) / 900, 0.05, 1);
+    beep(170 + Math.random() * 40, 0.05, 'square', 0.03 * loud);
+  }
+  const laser = firing && p.weapon === 'laser';
+  if (laser && !shooter.beam) shooter.beam = makeRemoteBeam(p.fx);
+  if (!shooter.beam) return;
+  shooter.beam.group.visible = laser;
+  if (!laser) return;
+  const b = shooter.beam;
+  b.glow.material.color.setHex(p.fx.glow); // (the plane may have changed)
+  b.haze.material.color.setHex(p.fx.haze);
+  remoteMuzzleToWorld(shooter, p.muzzles[0], remoteMuzzle);
+  remoteDir.set(0, 0, -1).applyQuaternion(shooter.root.quaternion);
+  const dist = laserCast(remoteMuzzle, remoteDir, CONFIG.laserRange, false).dist;
+  const flicker = 0.85 + Math.random() * 0.3;
+  b.group.position.copy(remoteMuzzle);
+  b.group.quaternion.setFromUnitVectors(Y_AXIS, remoteDir);
+  b.core.scale.set(0.2 * flicker, dist, 0.2 * flicker);
+  b.glow.scale.set(1.1 * flicker, dist, 1.1 * flicker);
+  b.haze.scale.set(2.4 * flicker, dist, 2.4 * flicker);
+}
+
+// a player is gone: remove their beam
+export function dropRemoteFire(shooter) {
+  if (!shooter.beam) return;
+  scene.remove(shooter.beam.group);
+  for (const m of [shooter.beam.core, shooter.beam.glow, shooter.beam.haze]) m.material.dispose();
+  shooter.beam = null;
+}
+
+// another player launched a rocket. target: a player, selfTarget (you) or null (flies straight)
+export function launchRemoteRocket(shooter, target) {
+  const p = shooter.plane;
+  if (!shooter.shown || !p || p.weapon !== 'rocket') return;
+  shooter.muzzleIndex = (shooter.muzzleIndex ?? 0) + 1;
+  remoteMuzzleToWorld(shooter, p.muzzles[shooter.muzzleIndex % p.muzzles.length], remoteMuzzle);
+  remoteDir.set(0, 0, -1).applyQuaternion(shooter.root.quaternion);
+  launchRocket(remoteMuzzle, remoteDir, target, p.fx, shooter.vel.length(), false);
+  const loud = clamp(1 - shooter.pos.distanceTo(ship.position) / 900, 0.05, 1);
+  beep(320, 0.25, 'sawtooth', 0.07 * loud);
 }
 
 export function resetWeapons() {
@@ -431,6 +553,7 @@ export function resetWeapons() {
   laserImpact.visible = false;
   laserFlash.visible = false;
   setLaserSound(false);
+  state.firing = false;
   hitMarker.t = 0;
   hitMarker.kill = 0;
 }

@@ -126,6 +126,24 @@
     #menuhelp { position: absolute; left: 0; right: 0; top: 80%; font-size: 18px; line-height: 1.8; opacity: 0.9; }
     #flightlist { position: absolute; left: 32px; top: 24px; font-size: 18px; font-weight: 700; line-height: 1.5; white-space: pre; }
     #notice { display: none; position: absolute; left: 0; right: 0; top: 26%; text-align: center; font-size: 24px; font-weight: 700; color: #ffd200; }
+    #matchtime { position: absolute; left: 0; right: 0; top: 20px; text-align: center; font-size: 28px; font-weight: 800; letter-spacing: 2px; }
+    #matchtime.low { color: #ff5a6e; }
+    #killfeed { position: absolute; right: 32px; top: 24px; text-align: right; font-size: 16px; font-weight: 700; line-height: 1.6; white-space: pre; }
+    #killfeed .me { background: rgba(255, 210, 0, 0.18); padding: 0 6px; border-radius: 4px; }
+    #scoreboard {
+      display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 380px;
+      padding: 16px 22px; background: rgba(10, 16, 40, 0.85); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 8px;
+    }
+    #scoreboard h2 { margin: 0 0 10px; text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 4px; color: #ffd200; }
+    #scoreboard table { width: 100%; border-collapse: collapse; font-size: 18px; }
+    #scoreboard th { font-size: 12px; letter-spacing: 2px; opacity: 0.7; text-align: right; padding: 0 0 6px 14px; }
+    #scoreboard th:nth-child(2) { text-align: left; }
+    #scoreboard td { padding: 4px 0 4px 14px; text-align: right; font-weight: 700; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+    #scoreboard td:first-child, #scoreboard th:first-child { padding-left: 0; opacity: 0.7; }
+    #scoreboard td:nth-child(2) { text-align: left; white-space: pre; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+    #scoreboard tr.me td { background: rgba(255, 255, 255, 0.08); }
+    #scoreboard small { display: block; margin-top: 10px; text-align: center; font-size: 13px; opacity: 0.75; }
+    #matchtype { width: 100%; margin-bottom: 2px; }
     #xhair { position: fixed; inset: 0; pointer-events: none; }
     #kills { display: none; position: absolute; left: 32px; top: 24px; font-size: 22px; font-weight: 700; }
     #weapon { display: none; position: absolute; left: 32px; bottom: 28px; font-size: 18px; font-weight: 800; letter-spacing: 2px; }
@@ -155,6 +173,13 @@
     <div id="weapon"></div>
     <div id="flightlist"></div>
     <div id="notice">Press R again to end the flight for everyone</div>
+    <div id="matchtime"></div>
+    <div id="killfeed"></div>
+    <div id="scoreboard">
+      <h2 id="scorehead">RANKING</h2>
+      <table><thead><tr><th></th><th>PILOT</th><th>KILLS</th><th>DEATHS</th></tr></thead><tbody id="scorerows"></tbody></table>
+      <small id="scorenote">Hold Tab for the ranking</small>
+    </div>
     <div id="stats">
       <div>RINGS <span id="rings">0 / 0</span></div>
       <div>TIME <span id="time">0.00</span></div>
@@ -239,6 +264,9 @@
             <button type="button" id="copylink">Copy link</button>
             <small id="invitenote"></small>
           </div>
+          <h2>MATCH</h2>
+          <select id="matchtype" aria-label="Match"></select>
+          <small></small>
           <h2>NPC PLANES</h2>
           <label>Number <select id="npccount"></select></label> &nbsp;
           <label>Level <select id="npclevel"></select></label>

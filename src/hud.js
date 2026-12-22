@@ -9,10 +9,10 @@ import { state, hitMarker, forward } from './state.js';
 import { rings, wallDistance, ceilingDistance } from './world.js';
 import { ship, SKINS, plane, setSkin } from './planes.js';
 import { npcs } from './npcs.js';
-import { weapon, aimPoint } from './weapons.js';
+import { weapon, aimPoint, rocketAtMe } from './weapons.js';
 import { isUnlocked, requirement } from './rewards.js';
 import { others } from './players.js';
-import { enemyRockets, missileIncoming, healthPacks, boostPacks } from './survival.js';
+import { enemyRockets, missileIncoming, healthPacks, boostPacks, fullHealth } from './survival.js';
 
 // m:ss
 export const formatTime = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
@@ -71,7 +71,7 @@ export function updateHud() {
   const inGame = state.mode !== 'ready';
   killsEl.style.display = inGame && state.world === 'open' && !state.multi ? 'block' : 'none';
   killsValEl.textContent = state.kills;
-  weaponEl.style.display = inGame && !state.multi ? 'block' : 'none';
+  weaponEl.style.display = inGame && (!state.multi || state.dogfight) ? 'block' : 'none';
   const p = plane();
   let status = '';
   if (p.weapon === 'rocket') {
@@ -82,18 +82,20 @@ export function updateHud() {
   weaponEl.textContent = `[F] ${p.weaponName.toUpperCase()}${status}`;
   weaponEl.style.color = p.color;
 
-  // Survival: time, level, health, missile warning, red damage flash
+  // Survival: time, level, health, missile warning, red damage flash (Dogfight: all but time + level)
   const surv = state.survival && inGame;
+  const health = (surv || state.dogfight) && inGame;
   survivalEl.style.display = surv ? 'block' : 'none';
-  healthBarEl.style.display = surv ? 'block' : 'none';
+  healthBarEl.style.display = health ? 'block' : 'none';
   if (surv) {
     survTimeEl.textContent = formatTime(state.time);
     survLevelEl.textContent = state.level;
-    healthFillEl.style.width = `${((state.health / CONFIG.survivalHealth) * 100).toFixed(1)}%`;
   }
-  missileEl.style.display = surv && missileIncoming() ? 'block' : 'none';
-  hurtEl.style.opacity = surv ? state.hurt.toFixed(3) : '0';
-  healEl.style.opacity = surv ? state.heal.toFixed(3) : '0';
+  if (health) healthFillEl.style.width = `${((state.health / fullHealth()) * 100).toFixed(1)}%`;
+  const missile = (surv && missileIncoming()) || (state.dogfight && inGame && rocketAtMe());
+  missileEl.style.display = missile ? 'block' : 'none';
+  hurtEl.style.opacity = health ? state.hurt.toFixed(3) : '0';
+  healEl.style.opacity = health ? state.heal.toFixed(3) : '0';
   if (state.pickups !== shownPickups) { // a health pack was just picked up
     shownPickups = state.pickups;
     healTextEl.classList.remove('show');
@@ -224,6 +226,8 @@ export function drawCrosshair(dt) {
   if (state.survival) {
     for (const npc of npcs) if (npc.alive) edgeArrow(npc.pos, '#ff3355');
     for (const r of enemyRockets) if (r.active) edgeArrow(r.pos, '#ffaa33');
+  }
+  if (state.survival || state.dogfight) {
     // health packs: green square + distance on screen, green arrow off screen (any distance)
     xctx.strokeStyle = '#3dff6e';
     xctx.fillStyle = '#3dff6e';
@@ -263,9 +267,9 @@ export function drawCrosshair(dt) {
     }
   }
 
-  if (state.multi) { // no weapons yet: no crosshair
+  if (state.multi) {
     drawPlayerTags();
-    return;
+    if (!state.dogfight) return; // just flying together: no weapons, no crosshair
   }
 
   // aim assist zone (guns + laser): faint corner brackets around the normal crosshair position

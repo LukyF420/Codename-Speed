@@ -36,6 +36,9 @@ export const state = {
   pickups: 0,      // health packs picked up (the HUD shows "+HEALTH" when this changes)
   hurt: 0,         // red screen-edge flash, 0..1
   multi: false,    // true while flying together (world = 'open', see lobby.js)
+  dogfight: false, // multi with weapons: Dogfight (see dogfight.js)
+  matchOver: false,// Dogfight: time is up, the ranking is shown (no more firing)
+  firing: false,   // own guns / laser fire right now (sent to the others)
   level: 1,        // hunters' speed level (one per minute)
 };
 

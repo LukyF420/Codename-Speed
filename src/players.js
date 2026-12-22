@@ -8,6 +8,7 @@ import { state } from './state.js';
 import { openSpawn } from './world.js';
 import { SKINS, ship, shipModel } from './planes.js';
 import { triggerExplosion } from './effects.js';
+import { dropRemoteFire } from './weapons.js';
 
 // one color per place in the lobby (name tags, arrows, player list)
 export const PLAYER_COLORS = ['#ffd200', '#3df0ff', '#ff7ae0', '#8dff5a', '#ff8a3d', '#b39bff', '#ffffff', '#ff5a6e'];
@@ -31,7 +32,8 @@ const SIZE = 36;
 const BOOSTING = 1;
 const BRAKING = 2;
 const EXPLODING = 4;
-const BLINKING = 8;
+const BLINKING = 8;   // just (re)spawned: protected
+const FIRING = 16;    // guns / laser firing (Dogfight)
 
 let jumps = 0; // goes up when the own plane is placed somewhere else (respawn): others must not glide there
 export const countJump = () => { jumps = (jumps + 1) % 256; };
@@ -41,7 +43,8 @@ export function packSelf(now) {
   const d = new DataView(new ArrayBuffer(SIZE));
   d.setUint8(0, TYPE_STATE);
   d.setUint8(2, (state.boosting ? BOOSTING : 0) | (state.braking ? BRAKING : 0) |
-    (state.exploding > 0 ? EXPLODING : 0) | (state.invulnerable > 0 ? BLINKING : 0));
+    (state.exploding > 0 ? EXPLODING : 0) | (state.invulnerable > 0 ? BLINKING : 0) |
+    (state.firing && state.exploding === 0 ? FIRING : 0));
   d.setUint8(3, jumps);
   d.setUint32(4, Math.round(now * 10)); // 0.1 ms
   ship.position.toArray().forEach((v, i) => d.setFloat32(8 + i * 4, v));
@@ -88,7 +91,9 @@ function makePlayer(id) {
   root.visible = false;
   openGroup.add(root);
   return {
-    id, name: '', color: '', skin: null, flying: false,
+    id, name: '', color: '', skin: null, plane: null, flying: false,
+    alive: false,    // can be hit: shown, not exploding, not protected (Dogfight targets, see weapons.js)
+    firing: false,   // guns / laser firing right now
     root, model: null, engines: [], engineMat: new THREE.MeshBasicMaterial({ color: 0xff8a2a }),
     states: [],      // received, oldest first
     lag: 0,          // our clock minus the sender's clock, including the travel time (ms)
@@ -114,7 +119,10 @@ function clearStates(p) {
   p.lastSeen = -Infinity;
   p.shown = false;
   p.exploding = false;
+  p.alive = false;
+  p.firing = false;
   p.root.visible = false;
+  dropRemoteFire(p); // (their laser beam)
 }
 
 // list: [{ id, name, skin, slot, flying }] without ourselves
@@ -122,6 +130,7 @@ export function setOthers(list) {
   for (const [id, p] of others) {
     if (list.some((x) => x.id === id)) continue;
     removeModel(p);
+    dropRemoteFire(p);
     p.engineMat.dispose();
     openGroup.remove(p.root);
     others.delete(id);
@@ -133,8 +142,9 @@ export function setOthers(list) {
     p.color = PLAYER_COLORS[x.slot];
     if (p.skin !== x.skin) {
       p.skin = x.skin;
+      p.plane = SKINS.find((s) => s.id === x.skin);
       removeModel(p);
-      const built = SKINS.find((s) => s.id === x.skin).build(p.engineMat);
+      const built = p.plane.build(p.engineMat);
       p.model = built.group;
       p.engines = built.engines;
       p.root.add(p.model);
@@ -182,6 +192,8 @@ export function updatePlayers(dt, now) {
     p.shown = p.flying && !away && p.states.length > 0;
     if (!p.shown) {
       p.root.visible = false;
+      p.alive = false;
+      p.firing = false;
       p.clock = null; // start fresh when the player is back
       if (away) p.states.length = 0;
       continue;
@@ -214,6 +226,8 @@ export function updatePlayers(dt, now) {
     if (exploding && !p.exploding) triggerExplosion(p.pos, p.crashVel);
     if (!exploding) p.crashVel.copy(a.vel);
     p.exploding = exploding;
+    p.alive = !exploding && !(a.flags & BLINKING);
+    p.firing = (a.flags & FIRING) !== 0;
     // gone while exploding, blinking right after a respawn (like the own plane)
     p.root.visible = !exploding && (!(a.flags & BLINKING) || Math.floor(now / 83) % 2 === 0);
 

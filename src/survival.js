@@ -126,16 +126,31 @@ export const healthPacks = healthPackSpots.map((spot) => makePack(spot, 0x3dff6e
 function resetPacks(show) {
   resetPackList(healthPacks, show);
 }
+export const showHealthPacks = resetPacks; // (Dogfight)
 
-function updatePacks(dt) {
-  for (const p of healthPacks) {
-    if (!packTouched(p, dt) || state.health >= CONFIG.survivalHealth) continue; // full health: leave it there
-    state.health = CONFIG.survivalHealth;
+export const fullHealth = () => (state.dogfight ? CONFIG.dogfightHealth : CONFIG.survivalHealth);
+
+// Dogfight: packs are shared. taken(kind, index) tells the others about an own pickup;
+// setPack shows one the others took (back: s until it returns, 0 = there).
+export const packHook = { taken: null };
+export function setPack(kind, index, back) {
+  const p = (kind === 'health' ? healthPacks : boostPacks)[index];
+  if (!p) return;
+  p.active = back <= 0;
+  p.group.visible = p.active;
+  p.respawnIn = back;
+}
+
+export function updateHealthPacks(dt) {
+  healthPacks.forEach((p, i) => {
+    if (!packTouched(p, dt) || state.health >= fullHealth()) return; // full health: leave it there
+    state.health = fullHealth();
     state.heal = 1;
     state.pickups++;
     usePack(p, CONFIG.healthPackRespawn);
-    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.15, 'triangle', 0.14), i * 70));
-  }
+    if (packHook.taken) packHook.taken('health', i);
+    [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => beep(f, 0.15, 'triangle', 0.14), k * 70));
+  });
 }
 
 // ============================================================================
@@ -169,14 +184,15 @@ export function resetBoostPacks(show) {
 // per frame in Open World and Survival
 export function updateBoostPacks(dt) {
   state.boostFlash = Math.max(0, state.boostFlash - dt * 1.5);
-  for (const p of boostPacks) {
-    if (!packTouched(p, dt) || state.boost >= 1) continue; // full bar: leave it there
+  boostPacks.forEach((p, i) => {
+    if (!packTouched(p, dt) || state.boost >= 1) return; // full bar: leave it there
     state.boost = 1;
     state.boostLock = 0;
     state.boostFlash = 1;
     usePack(p, CONFIG.boostPackRespawn);
-    [392, 523, 784, 1175].forEach((f, i) => setTimeout(() => beep(f, 0.12, 'sawtooth', 0.08), i * 50));
-  }
+    if (packHook.taken) packHook.taken('boost', i);
+    [392, 523, 784, 1175].forEach((f, k) => setTimeout(() => beep(f, 0.12, 'sawtooth', 0.08), k * 50));
+  });
 }
 
 // ============================================================================
@@ -562,7 +578,7 @@ export function updateHunters(dt) {
   const flying = state.mode === 'playing' || state.mode === 'over';
 
   // no healing over time: only health packs. Red (hit) and green (healed) flashes fade.
-  updatePacks(dt);
+  updateHealthPacks(dt);
   state.hurt = Math.max(0, state.hurt - dt * 1.5);
   state.heal = Math.max(0, state.heal - dt * 1.2);
 

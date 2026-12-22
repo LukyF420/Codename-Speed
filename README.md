@@ -17,9 +17,17 @@ On the first visit you enter a name (saved in your browser). The main menu then 
 
 ## Multiplayer (in development)
 
-Create a lobby, send the invite link to your friends (up to 8 players), pick your planes and fly
-over the city together. R goes back to the lobby (as the host: press it twice, it ends the flight
-for everyone). Dogfight is coming later, so there are no weapons or NPC planes yet.
+Create a lobby, send the invite link to your friends (up to 8 players) and pick your planes.
+The host chooses the match:
+
+- **Dogfight** (3, 5 or 10 minutes, or no limit): every plane has its weapon, 100 health, and
+  the most kills wins. Shot down = back after 3 s, far away from the others, with 2 s of
+  protection (firing ends it). A crash right after being hit counts as the hitter's kill;
+  ramming someone blows up both. Boost and health packs are shared. Hold **Tab** for the ranking.
+- **Fly together:** no weapons, just flying over the city.
+
+R goes back to the lobby (as the host: press it twice; in a Dogfight this shows the final
+ranking, then everyone is back in the lobby). NPC planes in multiplayer are coming next.
 
 There is no game server: guests connect directly to the host's browser (WebRTC). The host and
 the guests can therefore see each other's IP address, and so can the connection services used
@@ -44,6 +52,7 @@ contact these services.
 | Fire | F or left mouse button |
 | Switch plane (menu) | A / D |
 | Back to menu | R |
+| Ranking (Dogfight) | hold Tab |
 | Back to main menu (in a menu) | Esc |
 
 ## Planes
