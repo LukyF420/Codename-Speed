@@ -76,7 +76,7 @@ mouse stops moving, the steering slowly returns to straight flight.
 |--------|------|
 | Switch plane (menu) | A / D |
 | Speed class (Singleplayer menu) | dropdown |
-| Sound (menu, bottom left) | Wind / Guns / Effects: on / off + volume |
+| Sound (menu, bottom left) | Wind / Guns / Effects / Music: on / off + volume |
 | Back to menu | Esc |
 | Ranking (Dogfight) | hold Tab |
 | Back to main menu (in a menu) | Esc |
@@ -118,3 +118,11 @@ Arrow), or get 10 / 15 / 20 kills in one Open World flight (Gold Twin / Stingray
   [lib/PEERJS-LICENSE.txt](lib/PEERJS-LICENSE.txt).
 - Plain ES modules in `src/`, all tuning values in `src/config.js`.
 - Project rules and full details for development: [CLAUDE.md](CLAUDE.md).
+
+## Credits
+
+- Flight music: "Fast fight / battle music" by Ville Nousiainen
+  ([soundcloud.com/mutkanto](https://soundcloud.com/mutkanto)), looped by XCVG
+  ([xcvgsystems.com](https://xcvgsystems.com)), from
+  [OpenGameArt](https://opengameart.org/content/fast-fight-battle-music-looped). CC0 (public domain).
+  Details: [music/CREDITS.txt](music/CREDITS.txt).

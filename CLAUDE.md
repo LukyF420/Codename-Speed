@@ -50,7 +50,8 @@ src/dom.js          references to the HTML elements
 src/state.js        shared game state, held keys, mouse buttons + cursor, forward vector, hit marker
 src/controls.js     control schemes (WASD / Arrow-Keys / Mouse): reading steer / boost / fire / brake,
                     the keyboard + mouse picture (menu hover tooltip, 5 s at the start of a flight)
-src/audio.js        wind noise, beeps, laser hum; sound channels (wind / guns / effects) + settings
+src/audio.js        wind noise, beeps, laser hum, flight music; sound channels (wind / guns / effects /
+                    music) + settings
 src/world.js        ground, race track (pillars + rings), open world city + border
 src/rewards.js      unlocked gold planes (saved in localStorage)
 src/planes.js       player ship + plane skins incl. gold versions (SKINS, setSkin, stepSkin)
@@ -74,6 +75,7 @@ src/main.js         entry point: input, game flow, flight physics, camera, main 
 lib/three.module.js Three.js r170 (do not edit)
 lib/peerjs.min.js   PeerJS 1.5.5 (do not edit)
 lib/*-LICENSE.txt   their licence texts (must stay with them)
+music/              music files + CREDITS.txt (source, licence, credits; must stay with them)
 .nojekyll           GitHub Pages: serve the files as they are
 ```
 
@@ -98,10 +100,18 @@ weapons.js, `packHook` in survival.js, `connectGame` / `connectMatch` in lobby.j
   at the center; the normal fog stays, so the center fades into it. The chosen plane spins in front
   of the camera; the harmless NPC planes fly their routes.
 - SETTINGS panel (bottom left, every menu screen): CONTROLS dropdown (controls.js, see Controls), then
-  SOUND (menu.js): on / off + volume (0–150 %) for three
+  SOUND (menu.js): on / off + volume (0–150 %) for four
   channels: Wind (flight noise), Guns (all weapon sounds from everyone: shots, rocket launches, laser
-  hum; `beep(..., 'guns')`), Effects (everything else, incl. the lock-on / overheat / MISSILE tones).
-  Saved in localStorage `speed.sound`. Inputs give focus back after use, so game keys keep working.
+  hum; `beep(..., 'guns')`), Effects (everything else, incl. the lock-on / overheat / MISSILE tones),
+  Music. Saved in localStorage `speed.sound`. Inputs give focus back after use, so game keys keep working.
+- Flight music (audio.js): `music/fight_looped.mp3` (CC0, see `music/CREDITS.txt`) plays only in
+  flight, every mode incl. multiplayer: from the start of the countdown until back in a menu, from
+  the beginning each flight; fades out over `musicFadeOut` (0.4 s). Fetched on the first click / key,
+  decoded once. ONE `AudioBufferSourceNode` with `loop` = a seamless, sample-exact loop, never two
+  at once (a new start stops any fading one); `loopStart` / `loopEnd` skip silence left at the edges
+  (MP3 encoder padding in some browsers). Loudness at 100 %: `musicVolume` (0.35). No music in the
+  menu / lobby yet (a menu track is still being chosen). Every new music file needs a free licence
+  for a public game and an entry in `music/CREDITS.txt` + the README Credits.
 
 ## Multiplayer
 

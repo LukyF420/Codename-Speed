@@ -247,7 +247,10 @@ export const CONFIG = {
   menuOrbitTime: 240,      // s per lap (slow sideways drift)
   menuLookHeight: 120,     // m: the point above the center it looks at
   // sound settings (menu, bottom left; saved in localStorage 'speed.sound'). volume 0..1.5
-  soundDefaults: { wind: { on: true, vol: 1 }, guns: { on: true, vol: 1 }, effects: { on: true, vol: 1 } },
+  soundDefaults: { wind: { on: true, vol: 1 }, guns: { on: true, vol: 1 }, effects: { on: true, vol: 1 },
+    music: { on: true, vol: 1 } },
+  musicVolume: 0.35,       // flight music loudness at 100 % on the Music slider
+  musicFadeOut: 0.4,       // s the flight music fades out when the flight ends
   crashInvulnerable: 1.5,
   fogNear: 150,
   fogFar: 1500,

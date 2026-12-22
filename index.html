@@ -67,13 +67,13 @@
     #menu { position: absolute; inset: 0; text-align: center; }
     #menu [data-screen] { display: none; }
     #soundpanel {
-      position: absolute; left: 32px; bottom: 28px; pointer-events: auto; text-align: left;
-      display: grid; grid-template-columns: auto 130px; gap: 6px 12px; align-items: center;
-      padding: 10px 14px; font: 600 15px "Segoe UI", system-ui, sans-serif;
+      position: absolute; left: 32px; bottom: 16px; pointer-events: auto; text-align: left;
+      display: grid; grid-template-columns: auto 130px; gap: 4px 12px; align-items: center;
+      padding: 8px 14px; font: 600 15px/1.25 "Segoe UI", system-ui, sans-serif;
       background: rgba(10, 16, 40, 0.6); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px;
     }
     #soundpanel h3 { grid-column: 1 / -1; margin: 0; font-size: 13px; letter-spacing: 3px; opacity: 0.8; }
-    #soundpanel h3 + h3, #soundpanel select + h3 { margin-top: 6px; }
+    #soundpanel h3 + h3, #soundpanel select + h3 { margin-top: 4px; }
     #controlspick {
       pointer-events: auto; cursor: pointer; width: 130px; padding: 2px 6px; font: 600 14px "Segoe UI", system-ui, sans-serif;
       color: #fff; background: rgba(10, 16, 40, 0.85); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 4px;
@@ -280,6 +280,7 @@
         <label><input type="checkbox" data-sound="wind"> Wind</label><input type="range" min="0" max="150" step="5" data-vol="wind" aria-label="Wind volume">
         <label><input type="checkbox" data-sound="guns"> Guns</label><input type="range" min="0" max="150" step="5" data-vol="guns" aria-label="Guns volume">
         <label><input type="checkbox" data-sound="effects"> Effects</label><input type="range" min="0" max="150" step="5" data-vol="effects" aria-label="Effects volume">
+        <label><input type="checkbox" data-sound="music"> Music</label><input type="range" min="0" max="150" step="5" data-vol="music" aria-label="Music volume">
       </div>
       <!-- one block per menu screen, switched by showScreen() in menu.js -->
       <div data-screen="name">

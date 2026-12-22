@@ -4,7 +4,8 @@ import { initAudio, audio, soundSettings, setSound, beep } from './audio.js';
 import { menuScreens, nameForm, nameInput, nameHintEl, pilotNameEls, soundChecks, soundSliders } from './dom.js';
 
 // ============================================================================
-// Sound settings (bottom left on every menu screen): on / off + volume for wind, guns, effects
+// Sound settings (bottom left on every menu screen): on / off + volume for wind, guns, effects, music
+// (music only plays in flight: no sample here)
 // ============================================================================
 function showSoundSettings() {
   for (const box of soundChecks) box.checked = soundSettings[box.dataset.sound].on;

@@ -1,0 +1,9 @@
+Music used in Speed
+===================
+
+fight_looped.mp3 (played while flying)
+  "Fast fight / battle music" by Ville Nousiainen - https://soundcloud.com/mutkanto
+  Looped version by XCVG - https://xcvgsystems.com
+  Source: https://opengameart.org/content/fast-fight-battle-music-looped
+  License: CC0 1.0 (public domain) - https://creativecommons.org/publicdomain/zero/1.0/
+  Credit is optional; given here with thanks. Converted from WAV to MP3.

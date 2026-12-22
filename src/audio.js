@@ -1,13 +1,13 @@
-// Wind noise, beeps and the laser hum (WebAudio), in three channels the player can switch off and
-// turn up / down in the menu (bottom left): wind, guns (all weapon sounds, from everyone) and
-// effects (everything else: explosions, hits, countdown, pickups, warnings).
+// Wind noise, beeps, the laser hum and the flight music (WebAudio), in four channels the player can
+// switch off and turn up / down in the menu (bottom left): wind, guns (all weapon sounds, from
+// everyone), effects (everything else: explosions, hits, countdown, pickups, warnings) and music.
 import { CONFIG } from './config.js';
 
 // ============================================================================
 // Sound settings (saved in localStorage 'speed.sound')
 // ============================================================================
 const SOUND_KEY = 'speed.sound';
-export const CHANNELS = ['wind', 'guns', 'effects'];
+export const CHANNELS = ['wind', 'guns', 'effects', 'music'];
 export const soundSettings = structuredClone(CONFIG.soundDefaults);
 try {
   const saved = JSON.parse(localStorage.getItem(SOUND_KEY) || '{}');
@@ -95,3 +95,87 @@ export function setLaserSound(on) {
     laserHum = null;
   }
 }
+
+// ============================================================================
+// Flight music (music/fight_looped.mp3, see music/CREDITS.txt): plays from the start of a flight
+// until it ends, as ONE looping buffer source = a seamless, sample-exact loop without overlap.
+// ============================================================================
+const MUSIC_URL = 'music/fight_looped.mp3';
+let musicFile = null;   // Promise of the file (ArrayBuffer or null), fetched on the first click / key
+let musicTrack = null;  // Promise of { buffer, loopStart, loopEnd } (decoded once)
+let music = null;       // the playing source: { src, gain }
+let musicWanted = false;
+let musicPlay = 0;      // counts start / stop calls: a late decode must not start an old request
+
+export function loadMusic() {
+  if (!musicFile) musicFile = fetch(MUSIC_URL).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  return musicFile;
+}
+window.addEventListener('pointerdown', loadMusic, { once: true });
+window.addEventListener('keydown', loadMusic, { once: true });
+
+// decode, and find where the sound really starts / ends: some browsers keep the MP3 encoder's
+// silence at the edges, which would be a gap at every repeat
+function decodeMusic() {
+  if (!musicTrack) {
+    musicTrack = loadMusic()
+      .then((data) => (data ? audio.ctx.decodeAudioData(data) : null))
+      .then((buffer) => {
+        if (!buffer) return null;
+        const chans = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
+        const loud = (i) => chans.some((d) => Math.abs(d[i]) > 1e-4);
+        let first = 0;
+        let last = buffer.length - 1;
+        while (first < last && !loud(first)) first++;
+        while (last > first && !loud(last)) last--;
+        return { buffer, loopStart: first / buffer.sampleRate, loopEnd: (last + 1) / buffer.sampleRate };
+      })
+      .catch(() => null);
+  }
+  return musicTrack;
+}
+
+function stopMusicNow() {
+  if (!music) return;
+  try { music.src.stop(); } catch { /* already stopped */ }
+  music.src.disconnect();
+  music = null;
+}
+
+// a flight starts: the track from its beginning
+export function startMusic() {
+  const play = ++musicPlay;
+  musicWanted = true;
+  stopMusicNow(); // (also a track still fading out: never two at once)
+  if (!audio) return;
+  decodeMusic().then((track) => {
+    if (!track || play !== musicPlay || !musicWanted) return;
+    const { ctx } = audio;
+    const src = ctx.createBufferSource();
+    src.buffer = track.buffer;
+    src.loop = true;
+    src.loopStart = track.loopStart;
+    src.loopEnd = track.loopEnd;
+    const gain = ctx.createGain();
+    gain.gain.value = CONFIG.musicVolume;
+    src.connect(gain).connect(audio.channels.music);
+    src.start(0, track.loopStart);
+    music = { src, gain };
+  });
+}
+
+// the flight ends: fade out
+export function stopMusic() {
+  musicPlay++;
+  musicWanted = false;
+  if (!music || music.fading) return; // (a second stop: already fading)
+  music.fading = true;
+  const { ctx } = audio;
+  const t = ctx.currentTime;
+  music.gain.gain.setValueAtTime(music.gain.gain.value, t);
+  music.gain.gain.linearRampToValueAtTime(0, t + CONFIG.musicFadeOut);
+  music.src.stop(t + CONFIG.musicFadeOut + 0.05);
+  const fading = music;
+  music.src.onended = () => { fading.src.disconnect(); if (music === fading) music = null; };
+}
+export const musicPlaying = () => music; // (tests)

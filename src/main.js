@@ -7,7 +7,7 @@ import { messageEl, menuEl, skinSelect, classSelect, controlsSelect, controlsHel
 import { state, keys, pointer, forward, speedFraction, speedFactor } from './state.js';
 import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, showControls, hideControls,
   mouseLocked, lockMouse, unlockMouse, escFreesMouse, updateMouse } from './controls.js';
-import { audio, initAudio, updateAudio, beep } from './audio.js';
+import { audio, initAudio, updateAudio, beep, startMusic, stopMusic } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
 import { ship, shipModel, SKINS, plane, setSkin, stepSkin } from './planes.js';
 import { triggerExplosion, stopAllExplosions, updateExplosions, updateSpeedLines, updateEffects } from './effects.js';
@@ -190,6 +190,7 @@ function restart() {
   setMessage('');
   hideControls();
   unlockMouse();
+  stopMusic();
   menuEl.style.display = '';
   showScreen(state.menu); // the screen the game was started from
 }
@@ -224,6 +225,7 @@ function startGame(world, survival = false, multi = false) {
   state.mode = 'countdown';
   state.countdown = CONFIG.countdown;
   showControls(); // the keyboard / mouse picture of the chosen controls, for a few seconds
+  startMusic(); // flight music (seamless loop) until the flight ends
   lockMouse(); // Mouse controls (works when started by a key press; otherwise: "Click to steer")
 }
 
