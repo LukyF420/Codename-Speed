@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { renderer, scene, paint, V } from './core.js';
 import { skinSelect, skinStatsEl } from './dom.js';
-import { isUnlocked } from './rewards.js';
+import { isUnlocked, inMultiplayer } from './rewards.js';
 
 // ============================================================================
 // Ship + skins (each plane: own look, speeds and weapon — see SKINS)
@@ -224,10 +224,20 @@ export function setSkin(index) {
   skinStatsEl.textContent = `Speed ${dots(p.speedDots)}  ·  Boost ${dots(p.boostDots)}  ·  ${p.weaponName}` +
     (p.gold ? '  ·  Gold edition' : '');
   try {
-    localStorage.setItem('speed.skin', SKINS[currentSkin].id);
+    localStorage.setItem(skinKey(), SKINS[currentSkin].id);
   } catch {
     // storage blocked: the choice just isn't remembered
   }
+}
+
+// the plane is remembered per mode (Multiplayer has all four planes free)
+const skinKey = () => (inMultiplayer() ? 'speed.skin.multi' : 'speed.skin');
+// select the plane saved for the current mode (Multiplayer the first time: keep the current one)
+export function loadSkin() {
+  let saved = null;
+  try { saved = localStorage.getItem(skinKey()); } catch { /* storage blocked */ }
+  const index = SKINS.findIndex((s) => s.id === saved);
+  setSkin(index >= 0 ? index : currentSkin);
 }
 
 // menu A / D: next / previous plane, skipping locked planes

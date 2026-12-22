@@ -15,7 +15,13 @@ try {
   // storage blocked or broken: start with the Arrow only
 }
 
-export const isUnlocked = (skin) => skin.id === 'arrow' || unlocked.has(skin.id);
+// Multiplayer (its menu screens + flights): the four planes are free there, gold planes still need
+// the progression. Switched by main.js when the menu screen changes.
+let multiplayer = false;
+export const setMultiplayer = (on) => { multiplayer = on; };
+export const inMultiplayer = () => multiplayer;
+
+export const isUnlocked = (skin) => skin.id === 'arrow' || (multiplayer && !skin.gold) || unlocked.has(skin.id);
 // the gold challenges count once all four planes are unlocked
 export const allBasesUnlocked = () => BASES.every((id) => unlocked.has(id));
 export const unlockedCount = () => 1 + unlocked.size; // (+ the Arrow)

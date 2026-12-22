@@ -107,6 +107,9 @@ Once you have all four, every plane has a **gold version** to earn, flown in tha
 | Gold Stingray | 8 kills within the first 2:00 of an Open World flight |
 | Gold Halo | Survive 3:00 in Survival without a health pack |
 
+In **Multiplayer** all four planes are free from the start; the gold versions have to be earned
+in Singleplayer.
+
 ## Features
 
 - **Speed feel:** FOV kick, speed lines, camera shake, wind sound, close objects rushing past.

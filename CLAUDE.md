@@ -270,7 +270,8 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
 ## Planes (skins)
 
 - Chosen in the menu (dropdown or A / D); the preview plane spins slowly; choice is saved in
-  localStorage (`speed.skin`).
+  localStorage per mode: `speed.skin` (Singleplayer), `speed.skin.multi` (Multiplayer screens + flights;
+  the first time it keeps the current plane).
 - Defined in `SKINS` in `src/planes.js` (look, speeds, weapon, muzzles, crosshair color).
   Steering is the same for all; speeds differ:
 
@@ -324,6 +325,9 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
 - Saved in localStorage `speed.progress` (the old `speed.unlocks` is ignored: everyone got a fresh
   start with this system). Locked planes are greyed out in the dropdown with their condition;
   A / D skip them; a saved locked plane falls back to its normal version, else the Arrow.
+- **Multiplayer: all four planes are free** (the Multiplayer, join + lobby screens and their flights;
+  `setMultiplayer` in rewards.js, switched in main.js on every screen change). Gold planes need the
+  progression in both. Multiplayer never unlocks anything.
 - An unlock shows a gold banner ("★ TWIN UNLOCKED ★ 2 / 8") + fanfare. Banners (also the Survival
   level-ups, which happen at the same moments) go through one queue, `rewardSpacing` apart.
 

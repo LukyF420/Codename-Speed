@@ -9,13 +9,13 @@ import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, s
   mouseLocked, lockMouse, unlockMouse, escFreesMouse, updateMouse } from './controls.js';
 import { audio, initAudio, updateAudio, beep, playMusic, stopMusic } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
-import { ship, shipModel, SKINS, plane, setSkin, stepSkin } from './planes.js';
+import { ship, shipModel, SKINS, plane, stepSkin, loadSkin } from './planes.js';
 import { triggerExplosion, stopAllExplosions, updateExplosions, updateSpeedLines, updateEffects } from './effects.js';
 import { npcs, updateNpcs, resetNpcs, hideNpcs, updateNpcSpotting, destroyNpc } from './npcs.js';
 import { updateWeapons, resetWeapons, segmentPointDistance } from './weapons.js';
 import { setMessage, updateHud, drawCrosshair, refreshSkinOptions, showReward, formatTime, setSurvivalBest } from './hud.js';
-import { unlock, allBasesUnlocked, unlockedCount } from './rewards.js';
-import { showScreen, menuKey } from './menu.js';
+import { unlock, allBasesUnlocked, unlockedCount, setMultiplayer, inMultiplayer } from './rewards.js';
+import { showScreen, menuKey, onScreen } from './menu.js';
 import { lobby, updateLobby, connectGame, leaveFlight, mySlot } from './lobby.js';
 import { others, npcViews, updatePlayers, resetPlayers, playerSpawn, countJump } from './players.js';
 import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoostPacks, updateBoostPacks,
@@ -674,11 +674,15 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
+// Multiplayer screens (and the flights started there): all four planes free, own saved plane
+onScreen((screen) => {
+  const multi = ['multi', 'join', 'lobby'].includes(screen);
+  if (multi === inMultiplayer()) return;
+  setMultiplayer(multi);
+  refreshSkinOptions();
+  loadSkin();
+});
 // start with the plane chosen last time (if the browser remembers it)
-{
-  let saved = null;
-  try { saved = localStorage.getItem('speed.skin'); } catch { /* storage blocked */ }
-  setSkin(Math.max(0, SKINS.findIndex((s) => s.id === saved)));
-}
+loadSkin();
 restart();
 tick();
