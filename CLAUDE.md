@@ -167,6 +167,16 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
 
 ## Game modes
 
+- **Speed classes** (like Mario Kart's 50cc / 100cc / 150cc; `speedClasses` in `CONFIG`):
+  Subsonic × 1, Transonic × 1.4, Supersonic × 1.8. One factor (`speedFactor()` in state.js) for
+  every speed in every mode: own cruise + boost (so the brake speed too), Open World NPCs, Survival
+  hunters + their rockets, Dogfight NPCs (on top of their level). Turn rates and weapons stay the
+  same, so turns get wider (Arrow at cruise: 94 / 131 / 169 m radius; braking 42 / 59 / 76 m).
+  Singleplayer: C in the Singleplayer menu, saved in localStorage `speed.class`. Multiplayer: the
+  host picks it in the lobby (`lobby.speed`, SPEED dropdown), can't change while a flight runs; a
+  new lobby starts with the host's Singleplayer class. Shown under the speed in the HUD.
+- Crash checks run along the whole way since the last frame, at most `crashStep` (4 m) apart, and
+  ramming uses the closest point of that way (fast planes move ~10 m per frame; sky bridges are 9 m).
 - **Race** (Enter): fly through 40 rings along a canyon track against the clock. A crash respawns
   you at the last ring.
 - **Open World** (O): free flight over a 6 × 6 km city. A glowing world border (4 walls + a ceiling
@@ -283,8 +293,9 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
   invisible 48 m cube around it. Heals to
   full (green flash, "+HEALTH"), comes back after 60 s, isn't used up at full health. Shown with a
   green square + distance on screen, green edge arrow off screen (any distance). Any crash (building, ground, border, ramming a hunter) or 0 HP = game over:
-  "SURVIVED m:ss · kills · best". Best time saved in localStorage (`speed.survivalBest`), shown in
-  the menu.
+  "SURVIVED m:ss · kills · best". Best time per speed class saved in localStorage
+  (`speed.survivalBest` for Subsonic, `speed.survivalBest.<class id>` for the others), shown in the
+  menu for the chosen class.
 - Hunters spawn ≥ 1.5 km away near the map edge (also after being shot down, 5 s later). They chase
   with a lead, turn slower than you, look 2 s ahead and pull up for buildings / ground / border,
   break off attack runs closer than 120 m (instead of ramming). A hunter that still flies into
@@ -303,7 +314,7 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
 ## Controls
 
 Main menu: Enter = Singleplayer, M = Multiplayer, N = change name. Singleplayer menu: Enter = Race,
-O = Open World, S = Survival, A / D = switch plane, Esc = back. R returns to the Singleplayer menu
+O = Open World, S = Survival, A / D = switch plane, C = speed class, Esc = back. R returns to the Singleplayer menu
 from any flight.
 WASD / arrow keys to steer, Shift or Space to boost, Ctrl or right mouse button to brake,
 F or left mouse button to fire. Dogfight: hold Tab for the ranking.

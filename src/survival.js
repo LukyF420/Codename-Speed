@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { scene, clamp, damp, sparkTex, paint, openGroup } from './core.js';
-import { state, forward, fillBoost } from './state.js';
+import { state, forward, fillBoost, speedFactor } from './state.js';
 import { beep } from './audio.js';
 import { buildings, cityGrid, worldHalf, wallDistance, healthPackSpots, boostPackSpots } from './world.js';
 import { ship, plane } from './planes.js';
@@ -51,7 +51,7 @@ const playerAlive = () => state.mode === 'playing' && state.exploding === 0;
 // ============================================================================
 export const survivalLevel = () => 1 + Math.floor(state.time / 60);
 const hunterSpeed = (npc) =>
-  npc.skin.cruise * CONFIG.hunterSpeedFactor * (1 + CONFIG.survivalSpeedStep * (survivalLevel() - 1));
+  npc.skin.cruise * speedFactor() * CONFIG.hunterSpeedFactor * (1 + CONFIG.survivalSpeedStep * (survivalLevel() - 1));
 
 // ============================================================================
 // Player health
@@ -300,7 +300,7 @@ export function launchRocket(origin, dir, target = selfTarget, owner = -1) {
   r.pos.copy(origin);
   r.dir.copy(dir);
   r.life = CONFIG.hunterRocketLife;
-  r.speed = plane().boost * CONFIG.hunterRocketBoostFactor; // faster than your boost: dodge by turning
+  r.speed = plane().boost * speedFactor() * CONFIG.hunterRocketBoostFactor; // faster than your boost: dodge by turning
 }
 
 function removeRocket(r, explode) {

@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { renderer, scene, camera, clamp, damp, raceGroup, openGroup } from './core.js';
-import { messageEl, menuEl, skinSelect } from './dom.js';
-import { state, keys, pointer, forward, speedFraction } from './state.js';
+import { messageEl, menuEl, skinSelect, classNameEl } from './dom.js';
+import { state, keys, pointer, forward, speedFraction, speedFactor } from './state.js';
 import { audio, initAudio, updateAudio, beep } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
 import { ship, shipModel, SKINS, plane, setSkin, stepSkin } from './planes.js';
 import { triggerExplosion, stopAllExplosions, updateExplosions, updateSpeedLines, updateEffects } from './effects.js';
 import { npcs, updateNpcs, resetNpcs, hideNpcs, updateNpcSpotting, destroyNpc } from './npcs.js';
-import { updateWeapons, resetWeapons } from './weapons.js';
+import { updateWeapons, resetWeapons, segmentPointDistance } from './weapons.js';
 import { setMessage, updateHud, drawCrosshair, refreshSkinOptions, showReward, formatTime, setSurvivalBest } from './hud.js';
 import { unlock } from './rewards.js';
 import { showScreen, menuKey } from './menu.js';
@@ -41,6 +41,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyA' || e.code === 'ArrowLeft') { stepSkin(-1); e.preventDefault(); }
     if (e.code === 'KeyD' || e.code === 'ArrowRight') { stepSkin(1); e.preventDefault(); }
   }
+  if (inSingleMenu && e.code === 'KeyC' && !e.repeat) stepSpeedClass();
   if ((startRace || startOpen || startSurvival) && inSingleMenu && !e.repeat) {
     e.preventDefault(); // (S: a focused dropdown would otherwise jump to "Stingray")
     // a key press counts as a user gesture, so audio may start here
@@ -106,6 +107,28 @@ function setWorld(world) {
   snapCamera();
 }
 
+// ============================================================================
+// Speed class (Singleplayer choice, localStorage 'speed.class'; multiplayer: the host's, see lobby.js)
+// ============================================================================
+let singleClass = 0;
+try {
+  const saved = CONFIG.speedClasses.findIndex((c) => c.id === localStorage.getItem('speed.class'));
+  if (saved >= 0) singleClass = saved;
+} catch { /* storage blocked */ }
+
+function showSpeedClass() {
+  state.speedClass = singleClass;
+  classNameEl.textContent = CONFIG.speedClasses[singleClass].name;
+  setSurvivalBest(loadSurvivalBest()); // (each class has its own best time)
+}
+
+function stepSpeedClass() {
+  singleClass = (singleClass + 1) % CONFIG.speedClasses.length;
+  try { localStorage.setItem('speed.class', CONFIG.speedClasses[singleClass].id); } catch { /* storage blocked */ }
+  showSpeedClass();
+  beep(500 + singleClass * 150, 0.08, 'triangle', 0.1);
+}
+
 // Back to the start screen (the race map is shown in the background)
 function restart() {
   state.mode = 'ready';
@@ -128,7 +151,7 @@ function restart() {
   resetWeapons();
   clearHunterShots();
   resetBoostPacks(false);
-  setSurvivalBest(loadSurvivalBest());
+  showSpeedClass(); // (also the best Survival time of that class)
   rings.forEach((r) => { r.mesh.visible = true; });
   shipModel.rotation.z = 0; // no leftover bank in the menu preview
   setWorld('race');
@@ -142,6 +165,7 @@ function restart() {
 // with weapons if the host chose a Dogfight
 function startGame(world, survival = false, multi = false) {
   state.multi = multi;
+  state.speedClass = multi ? lobby.speed : singleClass;
   state.dogfight = multi && lobby.match.dogfight;
   menuEl.style.display = 'none';
   skinSelect.blur(); // W/S/arrows must not change the dropdown during flight
@@ -195,10 +219,13 @@ function crash(report = true, ram = -1, ramNpc = -1) {
 }
 
 // ============================================================================
-// Survival — game over + best time (localStorage 'speed.survivalBest', seconds)
+// Survival — game over + best time per speed class (localStorage, seconds: 'speed.survivalBest' for
+// the first class, the record from before there were classes; 'speed.survivalBest.<class id>' else)
 // ============================================================================
+const bestKey = () => (state.speedClass === 0 ? 'speed.survivalBest'
+  : `speed.survivalBest.${CONFIG.speedClasses[state.speedClass].id}`);
 function loadSurvivalBest() {
-  try { return Number(localStorage.getItem('speed.survivalBest')) || 0; } catch { return 0; }
+  try { return Number(localStorage.getItem(bestKey())) || 0; } catch { return 0; }
 }
 
 function endSurvival() {
@@ -207,7 +234,7 @@ function endSurvival() {
   const best = loadSurvivalBest();
   const isNew = time > best;
   if (isNew) {
-    try { localStorage.setItem('speed.survivalBest', String(time)); } catch { /* storage blocked */ }
+    try { localStorage.setItem(bestKey(), String(time)); } catch { /* storage blocked */ }
   }
   setMessage(`SURVIVED ${formatTime(time)}`,
     `${state.kills} kills &nbsp;·&nbsp; ${isNew ? 'NEW BEST!' : `Best ${formatTime(best)}`} &nbsp;·&nbsp; R for menu`);
@@ -232,7 +259,7 @@ function respawn() {
     state.health = fullHealth();
   }
   placeShip(state.checkpoint.pos, state.checkpoint.dir);
-  state.speed = plane().cruise * 0.4;
+  state.speed = plane().cruise * speedFactor() * 0.4;
   state.invulnerable = state.dogfight ? CONFIG.dogfightProtect : CONFIG.crashInvulnerable;
   snapCamera();
 }
@@ -289,8 +316,9 @@ function updateFlight(dt) {
   if (pitchIn === 0) autoLevel(dt); // never fights a loop in progress
   ship.quaternion.normalize();
 
-  // --- speed & boost (cruise/boost speed depend on the plane) ---
-  const { cruise, boost } = plane();
+  // --- speed & boost (cruise/boost speed depend on the plane and the speed class) ---
+  const cruise = plane().cruise * speedFactor();
+  const boost = plane().boost * speedFactor();
   const wantBoost = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('Space');
   // air brake wins over boost (and uses no boost energy)
   state.braking = keys.has('ControlLeft') || keys.has('ControlRight') || pointer.brake;
@@ -329,11 +357,20 @@ function updateFlight(dt) {
   if (state.invulnerable === 0) {
     const p = ship.position;
     let hit = p.y < 1;
-    if (!hit) hit = (state.world === 'race' ? raceGrid : cityGrid).pointHits(p.x, p.y, p.z, 1.5, 1);
+    // the whole way since the last frame, in steps of at most crashStep (fast planes move ~10 m per
+    // frame: a thin sky bridge must not slip through between two frames)
+    const grid = state.world === 'race' ? raceGrid : cityGrid;
+    const steps = Math.max(1, Math.ceil(prevPos.distanceTo(p) / CONFIG.crashStep));
+    for (let i = 1; i <= steps && !hit; i++) {
+      tmpV.lerpVectors(prevPos, p, i / steps);
+      hit = grid.pointHits(tmpV.x, tmpV.y, tmpV.z, 1.5, 1);
+    }
+    // ramming: closest the plane came to the other one on its way this frame
+    const rams = (o) => segmentPointDistance(prevPos, p, o.pos) < CONFIG.npcHitRadius + 1.5;
     // ramming an NPC plane blows up both (Dogfight NPCs: see below)
     if (!hit && state.world === 'open' && !state.multi) {
       for (const npc of npcs) {
-        if (npc.alive && npc.pos.distanceTo(p) < CONFIG.npcHitRadius + 1.5) {
+        if (npc.alive && rams(npc)) {
           destroyNpc(npc);
           hit = true;
           break;
@@ -344,10 +381,10 @@ function updateFlight(dt) {
     // Dogfight: ramming another player blows up both (nobody gets a kill)
     if (state.dogfight) {
       for (const o of others.values()) {
-        if (o.alive && o.pos.distanceTo(p) < CONFIG.npcHitRadius + 1.5) { crash(true, o.id); return; }
+        if (o.alive && rams(o)) { crash(true, o.id); return; }
       }
       for (const v of npcViews.values()) {
-        if (v.alive && v.pos.distanceTo(p) < CONFIG.npcHitRadius + 1.5) { crash(true, -1, v.id); return; }
+        if (v.alive && rams(v)) { crash(true, -1, v.id); return; }
       }
     }
   }

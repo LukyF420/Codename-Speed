@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { clamp } from './core.js';
-import { state, forward } from './state.js';
+import { state, forward, speedFactor } from './state.js';
 import { beep } from './audio.js';
 import { ship } from './planes.js';
 import { npcs, blockedByBuilding } from './npcs.js';
@@ -177,7 +177,7 @@ function hostUpdate(dt, now) {
     }
     if (flying) {
       chooseTarget(npc);
-      h.speed = npc.skin.cruise * level.speed;
+      h.speed = npc.skin.cruise * speedFactor() * level.speed;
       h.turn = CONFIG.hunterTurnRate * level.turn;
       flyHunter(npc, dt); // (may crash: npcLink.crashed)
       npc.root.visible = false;

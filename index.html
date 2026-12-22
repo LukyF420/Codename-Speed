@@ -143,7 +143,7 @@
     #scoreboard td:nth-child(2) { text-align: left; white-space: pre; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
     #scoreboard tr.me td { background: rgba(255, 255, 255, 0.08); }
     #scoreboard small { display: block; margin-top: 10px; text-align: center; font-size: 13px; opacity: 0.75; }
-    #matchtype { width: 100%; margin-bottom: 2px; }
+    #matchtype, #speedtype { width: 100%; margin-bottom: 2px; }
     #xhair { position: fixed; inset: 0; pointer-events: none; }
     #kills { display: none; position: absolute; left: 32px; top: 24px; font-size: 22px; font-weight: 700; }
     #weapon { display: none; position: absolute; left: 32px; bottom: 28px; font-size: 18px; font-weight: 800; letter-spacing: 2px; }
@@ -193,7 +193,7 @@
     </div>
     <div id="missile">MISSILE</div>
     <div id="healtext">+HEALTH</div>
-    <div id="speed"><span id="speedval">0</span><small>KM/H</small></div>
+    <div id="speed"><span id="speedval">0</span><small>KM/H<span id="speedclass"></span></small></div>
     <div id="message"></div>
     <div id="warning">WORLD BORDER</div>
     <div id="reward"></div>
@@ -225,7 +225,7 @@
       <div data-screen="single">
         <div id="menuhelp">
           <b>Enter</b> Race &nbsp;·&nbsp; <b>O</b> Open World &nbsp;·&nbsp; <b>S</b> Survival<span id="survbest"></span> &nbsp;·&nbsp; <b>Esc</b> Back<br>
-          A / D switch plane &nbsp;·&nbsp; WASD / Arrows steer &nbsp;·&nbsp; Shift / Space boost<br>
+          <b>C</b> Speed: <span id="classname"></span> &nbsp;·&nbsp; A / D switch plane &nbsp;·&nbsp; WASD / Arrows steer &nbsp;·&nbsp; Shift / Space boost<br>
           Ctrl / Right click brake &nbsp;·&nbsp; F / Left click fire &nbsp;·&nbsp; R menu
         </div>
       </div>
@@ -267,6 +267,8 @@
           <h2>MATCH</h2>
           <select id="matchtype" aria-label="Match"></select>
           <small></small>
+          <h2>SPEED</h2>
+          <select id="speedtype" aria-label="Speed class"></select>
           <h2>NPC PLANES</h2>
           <label>Number <select id="npccount"></select></label> &nbsp;
           <label>Level <select id="npclevel"></select></label>

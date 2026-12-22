@@ -7,6 +7,15 @@ export const CONFIG = {
   // Speeds in units (meters) per second. HUD shows km/h (x3.6).
   // Cruise/boost speed are per plane: see SKINS.
   speedFeelMax: 340,       // speed at which FOV / speed lines / shake are at maximum (Arrow's boost)
+  // Speed classes (like 50cc / 100cc / 150cc): every plane's speed in every mode - yours, the other
+  // players', all NPCs' - × factor. Turn rates and weapons stay the same, so faster = wider turns.
+  // Singleplayer: C in the Singleplayer menu. Multiplayer: the host picks it in the lobby.
+  speedClasses: [
+    { id: 'subsonic', name: 'Subsonic', factor: 1 },
+    { id: 'transonic', name: 'Transonic', factor: 1.4 },
+    { id: 'supersonic', name: 'Supersonic', factor: 1.8 },
+  ],
+  crashStep: 4,            // m: crash checks along the way between two frames, at most this far apart
   accelRate: 1.6,         // how fast speed approaches cruise
   boostAccelRate: 3.0,     // how fast speed approaches boost speed
   decelRate: 0.8,          // how fast speed drops back after boosting
@@ -185,7 +194,7 @@ export const CONFIG = {
   edgeArrowRange: 800,     // m: off-screen hunters closer than this get a red arrow at the screen edge
 
   // Multiplayer
-  netVersion: 4,           // raise it whenever the messages between players change
+  netVersion: 5,           // raise it whenever the messages between players change
   netPing: 2,              // s between two "still here" messages
   netTimeout: 12,          // s without any message = connection lost
   netJoinTimeout: 20,      // s to reach the host before giving up

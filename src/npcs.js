@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { camera, mulberry32, clamp, damp, openGroup, V } from './core.js';
-import { state, hitMarker, fillBoost } from './state.js';
+import { state, hitMarker, fillBoost, speedFactor } from './state.js';
 import { beep } from './audio.js';
 import { cityGrid } from './world.js';
 import { SKINS } from './planes.js';
@@ -156,17 +156,18 @@ export function updateNpcs(dt) {
       npc.spotted = false; // a respawned plane gets marked again when it comes into view
       npc.markTime = 0;
     }
-    npc.dist += npc.speed * dt;
+    const speed = npc.speed * speedFactor(); // (speed class)
+    npc.dist += speed * dt;
     npcSample(npc, npc.dist, npc.pos);
     npcSample(npc, npc.dist + 4, npcA);
     npcTan.subVectors(npcA, npc.pos).normalize();
-    npc.vel.copy(npcTan).multiplyScalar(npc.speed);
+    npc.vel.copy(npcTan).multiplyScalar(speed);
     // bank into turns: heading change over the next ~80 m -> yaw rate
     npcSample(npc, npc.dist + 80, npcA);
     npcSample(npc, npc.dist + 84, npcB);
     let dh = Math.atan2(npcB.x - npcA.x, npcB.z - npcA.z) - Math.atan2(npcTan.x, npcTan.z);
     dh = Math.atan2(Math.sin(dh), Math.cos(dh)); // wrap to -PI..PI (positive = left turn)
-    const yawRate = (dh / 80) * npc.speed;
+    const yawRate = (dh / 80) * speed;
     npc.bank += (clamp(yawRate * CONFIG.bankAmount, -0.9, 0.9) - npc.bank) * damp(3, dt);
     npc.root.position.copy(npc.pos);
     npc.root.lookAt(npcLook.copy(npc.pos).sub(npcTan)); // +Z backward = nose (-Z) forward

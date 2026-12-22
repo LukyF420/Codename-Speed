@@ -9,7 +9,7 @@ import { startHost, startGuest, sendToHost, sendToGuest, sendFastToHost, sendFas
 import { PLAYER_COLORS, others, setOthers, receiveState, stampState, isState, packSelf, isNpcBatch, receiveNpcBatch }
   from './players.js';
 import { netStatusEls, createBtn, joinBtn, leaveBtn, copyBtn, inviteBox, inviteInput, inviteNoteEl,
-  playerListEl, playerCountEl, npcCountSelect, npcLevelSelect, npcNoteEl, matchSelect, startNoteEl,
+  playerListEl, playerCountEl, npcCountSelect, npcLevelSelect, npcNoteEl, matchSelect, speedSelect, startNoteEl,
   startBtn, flightListEl, noticeEl } from './dom.js';
 
 export const HOST_ID = 0;
@@ -31,6 +31,7 @@ export const lobby = {
   flight: false,                 // a flight is running (single players may still sit in the lobby)
   npcs: { count: 0, level: 'normal' },
   match: { dogfight: true, minutes: CONFIG.dogfightDefault }, // dogfight false = fly together. minutes 0 = no limit
+  speed: 0,                      // speed class for everyone (index in CONFIG.speedClasses)
 };
 let sentSkin = null; // plane the others know about
 
@@ -81,6 +82,7 @@ for (const minutes of CONFIG.dogfightLengths) {
 }
 matchSelect.add(new Option('Fly together (no weapons)', 'fly'));
 const matchValue = (m) => (m.dogfight ? String(m.minutes) : 'fly');
+CONFIG.speedClasses.forEach((c, i) => speedSelect.add(new Option(`${c.name} (× ${c.factor})`, i)));
 
 function render() {
   const host = lobby.role === 'host';
@@ -108,6 +110,8 @@ function render() {
     : host ? 'They hunt the nearest player.' : 'set by the host';
   matchSelect.disabled = !host || lobby.flight; // (can't change while a flight runs)
   matchSelect.value = matchValue(lobby.match);
+  speedSelect.disabled = !host || lobby.flight;
+  speedSelect.value = lobby.speed;
   startBtn.textContent = lobby.flight ? 'Join flight (Enter)' : 'Start (Enter)';
   startBtn.disabled = !host && !lobby.flight;
   const what = lobby.match.dogfight ? 'Dogfight' : 'Flight';
@@ -147,6 +151,7 @@ const validNpcs = (n) => ({
   level: CONFIG.lobbyNpcLevels.includes(n?.level) ? n.level : 'normal',
 });
 
+const validSpeed = (n) => (Number.isInteger(n) && n >= 0 && n < CONFIG.speedClasses.length ? n : 0);
 const validSlot = (n) => (Number.isInteger(n) && n >= 0 && n < CONFIG.lobbyMaxPlayers ? n : 0);
 const validMatch = (m) => ({
   dogfight: m?.dogfight !== false,
@@ -158,7 +163,8 @@ function broadcast() {
   render();
   for (const p of lobby.players) {
     if (p.id !== HOST_ID) {
-      sendToGuest(p.id, { t: 'lobby', you: p.id, players: lobby.players, npcs: lobby.npcs, match: lobby.match, flight: lobby.flight });
+      sendToGuest(p.id, { t: 'lobby', you: p.id, players: lobby.players, npcs: lobby.npcs, match: lobby.match, speed: lobby.speed,
+        flight: lobby.flight });
     }
   }
 }
@@ -210,6 +216,7 @@ function guestMessage(msg) {
       .map((p) => ({ id: p?.id, name: validName(p?.name), skin: validSkin(p?.skin), slot: validSlot(p?.slot), flying: p?.flying === true }));
     lobby.npcs = validNpcs(msg.npcs);
     lobby.match = validMatch(msg.match);
+    lobby.speed = validSpeed(msg.speed);
     const before = lobby.flight;
     lobby.flight = msg.flight === true;
     if (!lobby.role) { enterLobby('guest'); return; } // (a flight that already runs: joined with the button)
@@ -294,6 +301,7 @@ function create() {
       lobby.me = HOST_ID;
       lobby.npcs = validNpcs(null);
       lobby.match = validMatch(null);
+      lobby.speed = state.speedClass; // starts with the host's Singleplayer choice
       sentSkin = plane().id;
       lobby.players = [{ id: HOST_ID, name: playerName(), skin: sentSkin, slot: 0, flying: false }];
       inviteInput.value = `${location.origin}${location.pathname}#join=${id}`;
@@ -362,13 +370,14 @@ copyBtn.addEventListener('click', async () => {
   setTimeout(() => { copyBtn.textContent = 'Copy link'; }, 2000);
 });
 
-for (const select of [npcCountSelect, npcLevelSelect, matchSelect]) {
+for (const select of [npcCountSelect, npcLevelSelect, matchSelect, speedSelect]) {
   select.addEventListener('change', () => {
     if (lobby.role !== 'host') return;
     if (!lobby.flight) {
       lobby.npcs = validNpcs({ count: Number(npcCountSelect.value), level: npcLevelSelect.value });
       const fly = matchSelect.value === 'fly';
       lobby.match = validMatch({ dogfight: !fly, minutes: fly ? lobby.match.minutes : Number(matchSelect.value) });
+      lobby.speed = validSpeed(Number(speedSelect.value));
     }
     broadcast();
   });

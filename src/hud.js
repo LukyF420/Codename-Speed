@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { camera, clamp } from './core.js';
 import { speedEl, ringsEl, timeEl, boostEl, boostBarEl, messageEl, statsEl, warningEl, skinSelect, killsEl, killsValEl, weaponEl, rewardEl, brakeEl, xhair, xctx,
-  survivalEl, survTimeEl, survLevelEl, healthBarEl, healthFillEl, missileEl, hurtEl, survBestEl,
+  survivalEl, survTimeEl, survLevelEl, healthBarEl, healthFillEl, missileEl, hurtEl, survBestEl, speedClassEl,
   healEl, healTextEl } from './dom.js';
 import { state, hitMarker, forward } from './state.js';
 import { rings, wallDistance, ceilingDistance } from './world.js';
@@ -52,6 +52,8 @@ export function setMessage(big, small = '') {
 
 export function updateHud() {
   speedEl.textContent = Math.round(state.speed * 3.6);
+  const speedClass = CONFIG.speedClasses[state.speedClass].name.toUpperCase();
+  if (speedClassEl.textContent !== ` · ${speedClass}`) speedClassEl.textContent = ` · ${speedClass}`;
   brakeEl.style.display = state.braking && state.mode !== 'ready' ? 'block' : 'none';
   ringsEl.textContent = `${state.ringsHit} / ${rings.length}`;
   timeEl.textContent = state.time.toFixed(2);

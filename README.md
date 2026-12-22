@@ -48,6 +48,12 @@ contact these services.
 | O | **Open World** | Free flight over a 6 × 6 km city. Hunt the NPC planes. |
 | S | **Survival** | The 8 NPC planes hunt you. They get 10 % faster every minute. Survive as long as you can. |
 
+**Speed classes** (like 50cc / 100cc / 150cc): **Subsonic**, **Transonic** (× 1.4) and
+**Supersonic** (× 1.8) make every plane faster in every mode: yours, the other players' and all
+NPCs. Steering and weapons stay the same, so turns get wider: at Supersonic a 90° corner in the
+city hardly works without the air brake. Press **C** in the Singleplayer menu; in multiplayer the
+host picks it in the lobby. Survival keeps a best time per class.
+
 ## Controls
 
 | Action | Keys |
@@ -57,6 +63,7 @@ contact these services.
 | Air brake | Ctrl or right mouse button |
 | Fire | F or left mouse button |
 | Switch plane (menu) | A / D |
+| Speed class (Singleplayer menu) | C |
 | Back to menu | R |
 | Ranking (Dogfight) | hold Tab |
 | Back to main menu (in a menu) | Esc |

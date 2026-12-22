@@ -40,7 +40,11 @@ export const state = {
   matchOver: false,// Dogfight: time is up, the ranking is shown (no more firing)
   firing: false,   // own guns / laser fire right now (sent to the others)
   level: 1,        // hunters' speed level (one per minute)
+  speedClass: 0,   // index in CONFIG.speedClasses (Singleplayer: own choice; multiplayer: the host's)
 };
+
+// every speed (planes + NPCs, all modes) × this (speed class)
+export const speedFactor = () => CONFIG.speedClasses[state.speedClass].factor;
 
 // full boost bar, lockout over, blue glow on the bar (boost pack, or a kill)
 export function fillBoost() {
