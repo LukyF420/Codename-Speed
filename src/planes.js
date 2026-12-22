@@ -196,7 +196,7 @@ export const SKINS = [
 ];
 for (const s of SKINS) s.fx = NORMAL_FX;
 // gold versions: same plane (stats, weapon, crosshair color), gold look + gold weapon effects.
-// Unlocked by rewards (see rewards.js / CONFIG.rewardKills).
+// Unlocked by progression challenges (see rewards.js / CONFIG.progress).
 for (const base of SKINS.slice()) {
   SKINS.push({
     ...base,
@@ -212,8 +212,9 @@ export const plane = () => SKINS[currentSkin];
 
 export function setSkin(index) {
   currentSkin = (index + SKINS.length) % SKINS.length;
-  // a locked gold plane (e.g. remembered from a browser whose unlocks were cleared): use the normal one
-  if (!isUnlocked(SKINS[currentSkin])) currentSkin = SKINS.findIndex((s) => s.id === SKINS[currentSkin].base);
+  // a locked plane (e.g. remembered from before the progression reset): the normal one, else the Arrow
+  if (!isUnlocked(SKINS[currentSkin])) currentSkin = SKINS.findIndex((s) => s.id === (SKINS[currentSkin].base ?? 'arrow'));
+  if (!isUnlocked(SKINS[currentSkin])) currentSkin = SKINS.findIndex((s) => s.id === 'arrow');
   shipModel.clear();
   shipModel.add(skinModels[currentSkin].group);
   shipEngines = skinModels[currentSkin].engines;
@@ -229,7 +230,7 @@ export function setSkin(index) {
   }
 }
 
-// menu A / D: next / previous plane, skipping locked gold planes
+// menu A / D: next / previous plane, skipping locked planes
 export function stepSkin(dir) {
   let i = currentSkin;
   do {

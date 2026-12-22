@@ -148,7 +148,20 @@ export const CONFIG = {
   npcUnseenReset: 2,       // s out of view before an NPC gets marked again on its next appearance
 
   // Rewards: gold planes (look + weapon colors only, same stats). Gold Arrow: finish a race with every ring.
-  rewardKills: { twin: 10, stingray: 15, halo: 20 }, // kills in ONE Open World flight -> that gold plane
+  // Progression (rewards.js, checked in main.js). Start: Arrow. Speed classes: 0 Subsonic,
+  // 1 Transonic, 2 Supersonic. Times in s.
+  progress: {
+    stingraySurvive: 120,   // Stingray: survive this long in Survival (any plane, any class)
+    haloClass: 2,           // Halo: all rings in a Race at this class (any plane; Twin: just finish)
+    goldArrowClass: 2,      // Gold Arrow: with the Arrow, all rings at this class, no crash ...
+    goldArrowTime: 35,      // ... finished in under this race time
+    goldTwinSurvive: 240,   // Gold Twin: with the Twin, survive this long in Survival ...
+    goldTwinClass: 1,       // ... at this class or faster
+    goldStingrayKills: 8,   // Gold Stingray: with the Stingray, this many kills in Open World ...
+    goldStingrayTime: 120,  // ... within this long after GO!
+    goldHaloSurvive: 180,   // Gold Halo: with the Halo, survive this long in Survival, no health pack
+  },
+  rewardSpacing: 3.5,       // s between two banners at the same moment (unlock, Survival level)
 
   // Survival (S): the NPC planes hunt you; survive as long as possible
   survivalHealth: 100,

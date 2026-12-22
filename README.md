@@ -90,8 +90,22 @@ mouse stops moving, the steering slowly returns to straight flight.
 | Stingray | 648 km/h | 1044 km/h | heat-seeking rockets (lock-on) |
 | Halo | 630 km/h | 1404 km/h | laser (450 m, overheats) |
 
-Every plane has a **gold version** to unlock: finish a race with all 40 rings (Gold
-Arrow), or get 10 / 15 / 20 kills in one Open World flight (Gold Twin / Stingray / Halo).
+You start with the **Arrow**. Unlock the others in any order:
+
+| Plane | How to unlock |
+|-------|---------------|
+| Twin | Finish a Race |
+| Stingray | Survive 2:00 in Survival |
+| Halo | All 40 rings in a Race at Supersonic |
+
+Once you have all four, every plane has a **gold version** to earn, flown in that plane:
+
+| Gold plane | Challenge |
+|------------|-----------|
+| Gold Arrow | All 40 rings at Supersonic, without a crash, in under 35 s |
+| Gold Twin | Survive 4:00 in Survival at Transonic or faster |
+| Gold Stingray | 8 kills within the first 2:00 of an Open World flight |
+| Gold Halo | Survive 3:00 in Survival without a health pack |
 
 ## Features
 

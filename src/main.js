@@ -14,7 +14,7 @@ import { triggerExplosion, stopAllExplosions, updateExplosions, updateSpeedLines
 import { npcs, updateNpcs, resetNpcs, hideNpcs, updateNpcSpotting, destroyNpc } from './npcs.js';
 import { updateWeapons, resetWeapons, segmentPointDistance } from './weapons.js';
 import { setMessage, updateHud, drawCrosshair, refreshSkinOptions, showReward, formatTime, setSurvivalBest } from './hud.js';
-import { unlock } from './rewards.js';
+import { unlock, allBasesUnlocked, unlockedCount } from './rewards.js';
 import { showScreen, menuKey } from './menu.js';
 import { lobby, updateLobby, connectGame, leaveFlight, mySlot } from './lobby.js';
 import { others, npcViews, updatePlayers, resetPlayers, playerSpawn, countJump } from './players.js';
@@ -234,6 +234,8 @@ function startGame(world, survival = false, multi = false) {
   }
   state.mode = 'countdown';
   state.countdown = CONFIG.countdown;
+  run.crashes = 0;
+  run.pickups = state.pickups;
   showControls(); // the keyboard / mouse picture of the chosen controls, for a few seconds
   stopMusic(CONFIG.countdown); // the menu music fades out during the countdown (flight music: at GO!)
   lockMouse(); // Mouse controls (works when started by a key press; otherwise: "Click to steer")
@@ -265,6 +267,7 @@ function crash(report = true, ram = -1, ramNpc = -1) {
   state.flash = 0.5;
   beep(70, 0.6, 'sawtooth', 0.3);
   beep(45, 0.9, 'square', 0.2);
+  run.crashes++;
   if (state.survival) endSurvival(); // no respawn in Survival
 }
 
@@ -295,9 +298,11 @@ function checkSurvivalLevel() {
   const level = survivalLevel();
   if (level > state.level) {
     state.level = level;
-    showReward(`HUNTERS FASTER · LEVEL ${level}`);
-    beep(520, 0.2, 'sawtooth', 0.12);
-    setTimeout(() => beep(390, 0.35, 'sawtooth', 0.12), 180);
+    // (through the banner queue: the unlock times in Survival are level-up times too)
+    queueBanner(`HUNTERS FASTER · LEVEL ${level}`, () => {
+      beep(520, 0.2, 'sawtooth', 0.12);
+      setTimeout(() => beep(390, 0.35, 'sawtooth', 0.12), 180);
+    });
   }
 }
 
@@ -470,30 +475,62 @@ function updateFlight(dt) {
 }
 
 // ============================================================================
-// Rewards — gold planes (see rewards.js, CONFIG.rewardKills)
+// Progression — unlocking planes (see rewards.js, CONFIG.progress)
 // ============================================================================
+const run = { crashes: 0, pickups: 0 }; // this flight: crashes, health packs picked up before it
+// banners at the top (unlocks, Survival levels): one after the other, never over each other
+const bannerQueue = [];
+let bannerBusy = false;
+function nextBanner() {
+  const next = bannerQueue.shift();
+  if (!next) { bannerBusy = false; return; }
+  bannerBusy = true;
+  showReward(next.text);
+  next.sound();
+  setTimeout(nextBanner, CONFIG.rewardSpacing * 1000);
+}
+function queueBanner(text, sound) {
+  bannerQueue.push({ text, sound });
+  if (!bannerBusy) nextBanner();
+}
+const fanfare = () => [[784, 0], [988, 120], [1175, 240], [1568, 380]].forEach(([f, ms]) => {
+  setTimeout(() => beep(f, ms === 380 ? 0.6 : 0.18, 'triangle', 0.16), ms);
+});
 function grantReward(id) {
   if (!unlock(id)) return; // already had it
   const skin = SKINS.find((s) => s.id === id);
   refreshSkinOptions();
-  showReward(`★ ${skin.name.toUpperCase()} UNLOCKED ★`);
-  // little fanfare
-  [[784, 0], [988, 120], [1175, 240], [1568, 380]].forEach(([f, ms]) => {
-    setTimeout(() => beep(f, ms === 380 ? 0.6 : 0.18, 'triangle', 0.16), ms);
-  });
+  queueBanner(`★ ${skin.name.toUpperCase()} UNLOCKED ★  ${unlockedCount()} / ${SKINS.length}`, fanfare);
 }
 
-// kills count per Open World flight (state.kills starts at 0 on every start)
-function checkKillRewards() {
-  for (const [base, kills] of Object.entries(CONFIG.rewardKills)) {
-    if (state.kills >= kills) grantReward(`${base}-gold`);
+// every frame in a Singleplayer flight: Survival times, Open World kills
+function checkProgress() {
+  if (state.multi || state.mode !== 'playing') return;
+  const P = CONFIG.progress;
+  const id = plane().id;
+  const gold = allBasesUnlocked();
+  if (state.survival) {
+    if (state.time >= P.stingraySurvive) grantReward('stingray');
+    if (gold && id === 'twin' && state.speedClass >= P.goldTwinClass && state.time >= P.goldTwinSurvive) grantReward('twin-gold');
+    if (gold && id === 'halo' && state.pickups === run.pickups && state.time >= P.goldHaloSurvive) grantReward('halo-gold');
+  } else if (state.world === 'open') {
+    if (gold && id === 'stingray' && state.kills >= P.goldStingrayKills && state.time <= P.goldStingrayTime) {
+      grantReward('stingray-gold');
+    }
   }
 }
 
 function finish() {
   state.mode = 'finished';
   setMessage(`${state.time.toFixed(2)} s`, `${state.ringsHit} / ${rings.length} rings &nbsp;·&nbsp; Esc for menu`);
-  if (state.ringsHit === rings.length) grantReward('arrow-gold');
+  const P = CONFIG.progress;
+  const all = state.ringsHit === rings.length;
+  grantReward('twin'); // (any plane)
+  if (all && state.speedClass === P.haloClass) grantReward('halo');
+  if (all && allBasesUnlocked() && plane().id === 'arrow' && state.speedClass === P.goldArrowClass && run.crashes === 0 &&
+    state.time < P.goldArrowTime) {
+    grantReward('arrow-gold');
+  }
 }
 
 // ============================================================================
@@ -621,7 +658,7 @@ function tick() {
   updateCamera(dt);
   if (state.world === 'open' && !state.multi && (state.mode === 'playing' || state.mode === 'finished')) updateNpcSpotting(dt);
   if (state.dogfight) spotPlanes(dt); // view markers for the other players + NPCs
-  if (state.world === 'open' && !state.survival && !state.multi && state.mode !== 'ready') checkKillRewards(); // not in Survival
+  checkProgress(); // (Singleplayer only; Survival kills don't count for Open World)
   updateSpeedLines(dt);
   updateExplosions(dt);
   updateEffects(dt);

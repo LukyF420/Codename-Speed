@@ -53,7 +53,7 @@ src/controls.js     control schemes (WASD / Arrow-Keys / Mouse): reading steer /
 src/audio.js        wind noise, beeps, laser hum, flight music; sound channels (wind / guns / effects /
                     music) + settings
 src/world.js        ground, race track (pillars + rings), open world city + border
-src/rewards.js      unlocked gold planes (saved in localStorage)
+src/rewards.js      progression: unlocked planes + their conditions' texts (saved in localStorage)
 src/planes.js       player ship + plane skins incl. gold versions (SKINS, setSkin, stepSkin)
 src/effects.js      speed lines, explosions, per-frame visual effects
 src/npcs.js         NPC planes: paths, movement, view markers, damage
@@ -301,15 +301,31 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
 - Every plane has its own crosshair (`drawCrosshair`). Hit marker on hits, red on kills.
 - All weapon numbers are in the Weapons block of `CONFIG`.
 
-## Rewards — gold planes
+## Progression — unlocking planes
 
 - Every plane has a gold version: same shape, stats, weapon and crosshair color — only the look
   (gold body, black chrome accents, amber glass, own reflection map) and the weapon effect colors
   (gold tracers / rocket + flame / molten gold laser) differ.
-- Gold Arrow: finish a race with all 40 rings. Gold Twin / Stingray / Halo: 10 / 15 / 20 kills in
-  ONE Open World flight (`CONFIG.rewardKills`); any plane can earn any reward.
-- Unlocks are saved in localStorage (`speed.unlocks`). Locked gold planes are greyed out in the
-  dropdown with their requirement; A / D skip them. An unlock shows a gold banner + fanfare.
+- Everyone starts with the **Arrow** only. The other three planes, any order, any plane flown:
+  - Twin: finish a Race (missed rings are fine).
+  - Stingray: survive 2:00 in Survival (any speed class).
+  - Halo: all 40 rings in a Race at Supersonic (crashes allowed).
+- Gold planes: challenges flown **in that plane** (not its gold version); they only count once
+  all four planes are unlocked. Each is a different kind of challenge:
+  - Gold Arrow: all 40 rings at Supersonic, no crash, race time under 35 s (precision at top
+    speed; the Arrow needs ~32 s just cruising, so it needs good boost use). If the Halo is the
+    last plane unlocked, one such Arrow run can give both.
+  - Gold Twin: survive 4:00 in Survival at Transonic or faster (endurance).
+  - Gold Stingray: 8 kills within the first 2:00 of an Open World flight (hunting against the clock).
+  - Gold Halo: survive 3:00 in Survival without picking up a health pack (no safety net).
+- Numbers: `CONFIG.progress`. Checked in main.js: race conditions at the finish, Survival / Open
+  World ones every frame (`checkProgress`). Only Singleplayer counts; Survival kills don't count for
+  Open World.
+- Saved in localStorage `speed.progress` (the old `speed.unlocks` is ignored: everyone got a fresh
+  start with this system). Locked planes are greyed out in the dropdown with their condition;
+  A / D skip them; a saved locked plane falls back to its normal version, else the Arrow.
+- An unlock shows a gold banner ("★ TWIN UNLOCKED ★ 2 / 8") + fanfare. Banners (also the Survival
+  level-ups, which happen at the same moments) go through one queue, `rewardSpacing` apart.
 
 ## NPC planes (Open World)
 
@@ -347,7 +363,7 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
 - Speed: start at `hunterSpeedFactor` (99 %) of their plane's cruise, +10 % every minute
   ("HUNTERS FASTER · LEVEL n" banner), no cap.
 - Off-screen hunters within 800 m get red arrows at the screen edge (incoming rockets: orange).
-- Survival kills do NOT count toward the gold rewards.
+- Survival kills do NOT count toward Open World unlock conditions (see Progression).
 - All numbers: Survival block in `CONFIG`.
 
 ## Controls
