@@ -47,7 +47,9 @@ src/config.js       CONFIG — all tuning values
 src/core.js         renderer, scene, camera, lights, map groups, shared helpers (clamp, ...),
                     obstacles (turned boxes) + ObstacleGrid (fast point / ray checks)
 src/dom.js          references to the HTML elements
-src/state.js        shared game state, held keys, mouse fire, forward vector, hit marker
+src/state.js        shared game state, held keys, mouse buttons + cursor, forward vector, hit marker
+src/controls.js     control schemes (WASD / Arrow-Keys / Mouse): reading steer / boost / fire / brake,
+                    the keyboard + mouse picture (menu hover tooltip, 5 s at the start of a flight)
 src/audio.js        wind noise, beeps, laser hum; sound channels (wind / guns / effects) + settings
 src/world.js        ground, race track (pillars + rings), open world city + border
 src/rewards.js      unlocked gold planes (saved in localStorage)
@@ -91,7 +93,8 @@ weapons.js, `packHook` in survival.js, `connectGame` / `connectMatch` in lobby.j
   the world border (`menuOrbit*` in `CONFIG`: 2750 m out, 260 m up, 4 min per lap), always looking
   at the center; the normal fog stays, so the center fades into it. The chosen plane spins in front
   of the camera; the harmless NPC planes fly their routes.
-- SOUND panel (bottom left, every menu screen, menu.js): on / off + volume (0–150 %) for three
+- SETTINGS panel (bottom left, every menu screen): CONTROLS dropdown (controls.js, see Controls), then
+  SOUND (menu.js): on / off + volume (0–150 %) for three
   channels: Wind (flight noise), Guns (all weapon sounds from everyone: shots, rocket launches, laser
   hum; `beep(..., 'guns')`), Effects (everything else, incl. the lock-on / overheat / MISSILE tones).
   Saved in localStorage `speed.sound`. Inputs give focus back after use, so game keys keep working.
@@ -232,10 +235,10 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
   (`boostPackExtra`; `p.on` = in use). They are part of the city in every mode, only hidden.
   Values: `boostPack*` in `CONFIG`.
 - A kill (Open World, Survival, Dogfight) fills the boost bar like a boost pack (`fillBoost`).
-- Air brake (Ctrl or right mouse button, held): slows to `brakeFactor` (45 %) of the plane's cruise
-  speed — below every NPC's speed, so you can sit behind a target. Brake wins over boost (no boost
-  energy used). The right mouse button exists because browsers never let a page block Ctrl+W
-  (close tab) — WASD players should brake with the mouse. Ctrl+A / S / D are blocked.
+- Air brake (held; right click, or Ctrl in the Arrow-Keys controls): slows to `brakeFactor` (45 %)
+  of the plane's cruise speed — below every NPC's speed, so you can sit behind a target. Brake wins
+  over boost (no boost energy used). WASD brakes with the mouse because browsers never let a page
+  block Ctrl+W (close tab).
 
 ## Planes (skins)
 
@@ -251,7 +254,7 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
   | Stingray | delta flying wing, 3 engines           | 648 km/h  | 1044 km/h  | heat-seeking rockets |
   | Halo     | ring wing, 3 engines                   | 630 km/h  | 1404 km/h  | laser (450 m, overheats) |
 
-## Weapons (hold F or left mouse button)
+## Weapons (hold the fire button of the chosen controls: left click, or C with Arrow-Keys)
 
 - Guns aim at a point `CONFIG.gunConverge` (300 m) ahead; the crosshair is drawn there.
 - Aim assist (guns + laser, not rockets): a target inside the assist zone (20 % × 20 % of the
@@ -267,7 +270,7 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
 - Laser: instant hit, 450 m range, 90 dmg/s, overheats after 3 s, ~2 s cool-down. The beam has
   3 m of hit width (`laserBeamRadius`, about the visible glow) on top of the NPC hit radius. Drawn as a
   white core, a violet glow and a wide soft haze, with a flickering flash at the nose.
-- Left click only fires in flight; in the menu the mouse stays free for the dropdown.
+- Left click only fires in flight; in the menu the mouse stays free for the dropdowns.
 - Every plane has its own crosshair (`drawCrosshair`). Hit marker on hits, red on kills.
 - All weapon numbers are in the Weapons block of `CONFIG`.
 
@@ -323,8 +326,27 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
 ## Controls
 
 Main menu: Enter = Singleplayer, M = Multiplayer, N = change name. Singleplayer menu: Enter = Race,
-O = Open World, S = Survival, A / D = switch plane, C = speed class, Esc = back. Esc returns to the Singleplayer menu
-from any flight.
-WASD / arrow keys to steer, Shift or Space to boost, Ctrl or right mouse button to brake,
-F or left mouse button to fire. Dogfight: hold Tab for the ranking.
-W / Arrow Up = nose down, S / Arrow Down = nose up (inverted, flight-sim style — intentional).
+O = Open World, S = Survival, A / D = switch plane, Esc = back (speed class: dropdown only).
+Esc returns to the Singleplayer menu from any flight.
+
+Flight controls (controls.js, `SCHEMES`): chosen in the CONTROLS dropdown at the top of the
+SETTINGS panel (bottom left, every menu screen), saved in localStorage `speed.controls`.
+**Exclusive: only the chosen scheme's keys work in flight** (Esc and Tab work in all).
+
+| Scheme | Steer | Boost | Fire | Brake |
+|--------|-------|-------|------|-------|
+| WASD (default) | W A S D | Shift | left click | right click |
+| Arrow-Keys | arrow keys | Space | C | Ctrl |
+| Mouse | cursor offset from the screen middle | Shift | left click | right click |
+
+- W / Arrow Up = nose down, S / Arrow Down = nose up (inverted, flight-sim style — intentional).
+- Mouse steering: a virtual stick. The cursor's offset from the screen middle (in half screen heights)
+  sets the turn rate: nothing inside `mouseDeadZone`, full rate from `mouseFullAt`; cursor above the
+  middle = nose up. Auto-level while the pitch is in the dead zone. No pointer lock (Esc would
+  conflict); the system cursor is hidden in flight, the HUD draws a dot + the full-rate circle.
+- The picture (simple keyboard + mouse, the scheme's keys lit: steer yellow, boost blue, fire red,
+  brake orange, with a legend) shows at the cursor while hovering the dropdown, and fades in at the
+  bottom of the screen for `controlsShowTime` (5 s) when any flight starts.
+- The Singleplayer menu help line and the HUD weapon line (`[LEFT CLICK]` / `[C]`) show the chosen
+  scheme's keys. Ctrl+A / S / D are only blocked in the Arrow-Keys scheme.
+- Dogfight: hold Tab for the ranking.

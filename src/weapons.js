@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { scene, camera, clamp, damp, sparkTex, paint, V } from './core.js';
-import { state, keys, pointer, forward, hitMarker } from './state.js';
+import { state, forward, hitMarker } from './state.js';
+import { fireHeld } from './controls.js';
 import { beep, setLaserSound } from './audio.js';
 import { raceGrid, cityGrid } from './world.js';
 import { ship, plane } from './planes.js';
@@ -364,7 +365,7 @@ const laserDir = new THREE.Vector3();
 export function updateWeapons(dt) {
   const p = plane();
   const canFire = (state.mode === 'playing' || state.mode === 'finished') && state.exploding === 0 && !state.matchOver;
-  const trigger = canFire && (keys.has('KeyF') || pointer.fire);
+  const trigger = canFire && fireHeld(); // (key / button of the chosen controls)
   forward.set(0, 0, -1).applyQuaternion(ship.quaternion);
   updateAim(p, dt); // sets aimPoint (crosshair): straight ahead, or on the assist target
   weapon.cooldown = Math.max(0, weapon.cooldown - dt);

@@ -58,7 +58,7 @@ export const keys = new Set();
 
 // mouse buttons (only in flight: in the menu the mouse is for the dropdown)
 // left = fire, right = air brake
-export const pointer = { fire: false, brake: false };
+export const pointer = { fire: false, brake: false, x: window.innerWidth / 2, y: window.innerHeight / 2 }; // x, y: cursor
 
 // ship nose direction, updated every frame
 export const forward = new THREE.Vector3();

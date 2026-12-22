@@ -35,6 +35,11 @@ export const CONFIG = {
   steerResponse: 6,        // how quickly steering reaches the target rate
   autoLevel: 1.5,          // how fast the ship rolls upright when W/S are released
   bankAmount: 0.55,        // visual roll per unit of yaw rate
+  // Mouse steering (controls "Mouse"): the cursor's distance from the middle of the screen, in half
+  // screen heights, sets the turn rate; above the middle = nose up
+  mouseDeadZone: 0.05,     // no steering this close to the middle
+  mouseFullAt: 0.6,        // full turn rate from here on
+  controlsShowTime: 5,     // s the controls picture is shown when a flight starts
 
   // Camera / speed feel
   fovMin: 68,

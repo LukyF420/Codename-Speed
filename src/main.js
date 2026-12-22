@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { renderer, scene, camera, clamp, damp, raceGroup, openGroup } from './core.js';
-import { messageEl, menuEl, skinSelect, classSelect } from './dom.js';
+import { messageEl, menuEl, skinSelect, classSelect, controlsSelect, controlsHelpEl } from './dom.js';
 import { state, keys, pointer, forward, speedFraction, speedFactor } from './state.js';
+import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, showControls, hideControls } from './controls.js';
 import { audio, initAudio, updateAudio, beep } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
 import { ship, shipModel, SKINS, plane, setSkin, stepSkin } from './planes.js';
@@ -42,9 +43,10 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyA' || e.code === 'ArrowLeft') { stepSkin(-1); e.preventDefault(); }
     if (e.code === 'KeyD' || e.code === 'ArrowRight') { stepSkin(1); e.preventDefault(); }
   }
-  if (inSingleMenu && e.code === 'KeyC' && !e.repeat) stepSpeedClass();
   // a focused speed dropdown must not jump to an entry by its first letter (S = start Survival)
   if (e.target === classSelect && e.key.length === 1) e.preventDefault();
+  // a focused controls dropdown only changes with the mouse (keys stay game keys)
+  if (e.target === controlsSelect && (e.key.length === 1 || e.code.startsWith('Arrow'))) e.preventDefault();
   if ((startRace || startOpen || startSurvival) && inSingleMenu && !e.repeat) {
     e.preventDefault(); // (S: a focused dropdown would otherwise jump to "Stingray")
     // a key press counts as a user gesture, so audio may start here
@@ -54,9 +56,9 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Space') e.preventDefault();
   if (e.code === 'Tab' && state.mode !== 'ready') e.preventDefault(); // Dogfight: hold for the ranking
-  // Ctrl = air brake: stop Ctrl+A / S / D (select all / save / bookmark) from reaching the browser.
-  // Ctrl+W (close tab) can't be blocked by a web page - that's why the right mouse button brakes too.
-  if (e.ctrlKey && (e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD')) e.preventDefault();
+  // Ctrl = air brake (Arrow-Keys): stop Ctrl+A / S / D (select all / save / bookmark) from reaching
+  // the browser. Ctrl+W (close tab) can't be blocked by a web page.
+  if (usesCtrl() && e.ctrlKey && (e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD')) e.preventDefault();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 
@@ -79,7 +81,10 @@ window.addEventListener('blur', () => {
   pointer.brake = false;
 });
 
-const axis = (pos, neg) => (keys.has(pos) ? 1 : 0) - (keys.has(neg) ? 1 : 0);
+// the Singleplayer menu help line shows the keys of the chosen controls (controls.js)
+onControlsChange(() => {
+  controlsHelpEl.textContent = scheme().legend.map(([, what, does]) => `${what} ${does.toLowerCase()}`).join('  ·  ');
+});
 
 const prevPos = new THREE.Vector3();
 
@@ -133,7 +138,6 @@ function setSpeedClass(index) {
   showSpeedClass();
   beep(500 + singleClass * 150, 0.08, 'triangle', 0.1);
 }
-const stepSpeedClass = () => setSpeedClass((singleClass + 1) % CONFIG.speedClasses.length); // C key
 classSelect.addEventListener('change', () => setSpeedClass(Number(classSelect.value)));
 
 // Back to the start screen (the city in the background, the camera circles it: updateCamera)
@@ -164,6 +168,7 @@ function restart() {
   setWorld('open');
   resetNpcs(); // the harmless NPC planes fly their routes in the background
   setMessage('');
+  hideControls();
   menuEl.style.display = '';
   showScreen(state.menu); // the screen the game was started from
 }
@@ -196,6 +201,7 @@ function startGame(world, survival = false, multi = false) {
   }
   state.mode = 'countdown';
   state.countdown = CONFIG.countdown;
+  showControls(); // the keyboard / mouse picture of the chosen controls, for a few seconds
 }
 
 // Dogfight: shot down or rammed (the host already knows)
@@ -298,6 +304,7 @@ function autoLevel(dt) {
   ship.rotateZ(-angle * damp(CONFIG.autoLevel, dt));
 }
 
+const steer = { yaw: 0, pitch: 0 };
 function updateFlight(dt) {
   // --- blown up: wait, then respawn ---
   if (state.exploding > 0) {
@@ -309,11 +316,10 @@ function updateFlight(dt) {
     return;
   }
 
-  // --- steering input ---
-  let yawIn = axis('KeyA', 'KeyD') + axis('ArrowLeft', 'ArrowRight');
-  let pitchIn = axis('KeyS', 'KeyW') + axis('ArrowDown', 'ArrowUp');
-  yawIn = clamp(yawIn, -1, 1);
-  pitchIn = clamp(pitchIn, -1, 1);
+  // --- steering input (keys of the chosen controls, or the mouse: controls.js) ---
+  steerInput(steer);
+  const yawIn = steer.yaw;
+  const pitchIn = steer.pitch;
 
   const k = damp(CONFIG.steerResponse, dt);
   state.yawRate += (yawIn * CONFIG.maxYawRate - state.yawRate) * k;
@@ -328,9 +334,9 @@ function updateFlight(dt) {
   // --- speed & boost (cruise/boost speed depend on the plane and the speed class) ---
   const cruise = plane().cruise * speedFactor();
   const boost = plane().boost * speedFactor();
-  const wantBoost = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('Space');
+  const wantBoost = boostHeld();
   // air brake wins over boost (and uses no boost energy)
-  state.braking = keys.has('ControlLeft') || keys.has('ControlRight') || pointer.brake;
+  state.braking = brakeHeld();
   // empty bar: locked for CONFIG.boostLockout s (no boost, no refill), then it refills again
   state.boostLock = Math.max(0, state.boostLock - dt);
   const refill = state.boostLock === 0 ? CONFIG.boostRegen * dt : 0;
@@ -584,6 +590,9 @@ function tick() {
   updateEffects(dt);
   updateAudio(speedFraction());
   updateHud();
+  // mouse steering: no system cursor in flight (the HUD draws the steering marker)
+  const hideCursor = state.mode !== 'ready' && scheme().steer === 'mouse' ? 'none' : '';
+  if (document.body.style.cursor !== hideCursor) document.body.style.cursor = hideCursor;
   updateLobby(clock.oldTime);
   drawCrosshair(dt);
 

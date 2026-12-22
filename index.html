@@ -73,6 +73,52 @@
       background: rgba(10, 16, 40, 0.6); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px;
     }
     #soundpanel h3 { grid-column: 1 / -1; margin: 0; font-size: 13px; letter-spacing: 3px; opacity: 0.8; }
+    #soundpanel h3 + h3, #soundpanel select + h3 { margin-top: 6px; }
+    #controlspick {
+      pointer-events: auto; cursor: pointer; width: 130px; padding: 2px 6px; font: 600 14px "Segoe UI", system-ui, sans-serif;
+      color: #fff; background: rgba(10, 16, 40, 0.85); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 4px;
+    }
+    #controlspick option { background: #0b1026; }
+    /* controls picture: hover tooltip (menu) + shown at the start of a flight */
+    #controlstip { display: none; position: fixed; z-index: 10; pointer-events: none; }
+    #controlsshow {
+      position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%);
+      opacity: 0; transition: opacity 0.6s; pointer-events: none;
+    }
+    #controlsshow.on { opacity: 1; }
+    .ctlpic {
+      padding: 10px 14px; text-align: left; font: 600 13px "Segoe UI", system-ui, sans-serif; color: #fff;
+      background: rgba(10, 16, 40, 0.88); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 8px;
+    }
+    .ctlhead { font-size: 12px; letter-spacing: 3px; opacity: 0.8; margin-bottom: 8px; }
+    .ctldevices { display: flex; align-items: flex-end; gap: 14px; }
+    .ctlrow { display: flex; gap: 3px; margin-top: 3px; }
+    .ctlboard .ctlrow:nth-child(2) { margin-left: 8px; }
+    .ctlboard .ctlrow:nth-child(4) { justify-content: space-between; }
+    .key {
+      display: inline-block; min-width: 20px; height: 20px; padding: 0 3px; line-height: 20px; text-align: center;
+      font-size: 11px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 3px; background: rgba(255, 255, 255, 0.06);
+    }
+    .key.wide { min-width: 120px; }
+    .key.gap { visibility: hidden; }
+    .ctlmouse { width: 46px; }
+    .ctlbuttons { display: flex; gap: 2px; }
+    .ctlbuttons span {
+      flex: 1; height: 24px; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.06);
+    }
+    .ctlbuttons span:first-child { border-radius: 18px 0 0 0; }
+    .ctlbuttons span:last-child { border-radius: 0 18px 0 0; }
+    .ctlbody {
+      height: 40px; margin-top: 2px; line-height: 40px; text-align: center; font-size: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 0 0 20px 20px; background: rgba(255, 255, 255, 0.06);
+    }
+    .ctllegend { display: grid; grid-template-columns: auto auto; gap: 2px 18px; margin-top: 10px; font-size: 13px; }
+    .ctllegend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
+    .ctlpic .steer, .ctlpic .ctlmouse.steer .ctlbody { background: #ffd200; color: #111; }
+    .ctlpic .ctlmouse.steer { background: none; }
+    .ctlpic .boost { background: #2f8cff; }
+    .ctlpic .fire { background: #ff4d5e; }
+    .ctlpic .brake { background: #ff9a3d; color: #111; }
     #soundpanel label { cursor: pointer; white-space: nowrap; }
     #soundpanel input { cursor: pointer; accent-color: #ffd200; margin: 0 6px 0 0; vertical-align: middle; }
     #soundpanel input[type=range] { width: 130px; margin: 0; }
@@ -181,6 +227,7 @@
 </head>
 <body>
   <canvas id="xhair"></canvas>
+  <div id="controlstip"></div>
   <div id="hud">
     <div id="kills">KILLS <span id="killsval">0</span></div>
     <div id="weapon"></div>
@@ -206,14 +253,17 @@
     </div>
     <div id="missile">MISSILE</div>
     <div id="healtext">+HEALTH</div>
+    <div id="controlsshow"></div>
     <div id="speed"><span id="speedval">0</span><small>KM/H<span id="speedclass"></span></small></div>
     <div id="message"></div>
     <div id="warning">WORLD BORDER</div>
     <div id="reward"></div>
     <div id="menu">
       <div id="title">SPEED</div>
-      <!-- sound settings: on every menu screen (wired up in menu.js) -->
+      <!-- settings: on every menu screen (controls: controls.js, sound: menu.js) -->
       <div id="soundpanel">
+        <h3>SETTINGS</h3>
+        <label for="controlspick">Controls</label><select id="controlspick"></select>
         <h3>SOUND</h3>
         <label><input type="checkbox" data-sound="wind"> Wind</label><input type="range" min="0" max="150" step="5" data-vol="wind" aria-label="Wind volume">
         <label><input type="checkbox" data-sound="guns"> Guns</label><input type="range" min="0" max="150" step="5" data-vol="guns" aria-label="Guns volume">
@@ -246,8 +296,8 @@
       <div data-screen="single">
         <div id="menuhelp">
           <b>Enter</b> Race &nbsp;·&nbsp; <b>O</b> Open World &nbsp;·&nbsp; <b>S</b> Survival<span id="survbest"></span> &nbsp;·&nbsp; <b>Esc</b> Back<br>
-          A / D switch plane &nbsp;·&nbsp; C switch speed &nbsp;·&nbsp; WASD / Arrows steer &nbsp;·&nbsp; Shift / Space boost<br>
-          Ctrl / Right click brake &nbsp;·&nbsp; F / Left click fire &nbsp;·&nbsp; Esc menu
+          A / D switch plane &nbsp;·&nbsp; Esc menu<br>
+          <span id="controlshelp"></span>
         </div>
       </div>
       <div data-screen="multi">

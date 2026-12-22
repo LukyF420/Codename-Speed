@@ -12,6 +12,7 @@ import { npcs } from './npcs.js';
 import { weapon, aimPoint, rocketAtMe, selfTarget } from './weapons.js';
 import { isUnlocked, requirement } from './rewards.js';
 import { others, npcViews } from './players.js';
+import { scheme, mouseStick } from './controls.js';
 import { enemyRockets, missileIncoming, healthPacks, boostPacks, fullHealth } from './survival.js';
 
 // m:ss
@@ -81,7 +82,7 @@ export function updateHud() {
   } else { // guns + laser overheat
     status = weapon.overheated ? ' · OVERHEATED' : ` · HEAT ${Math.round(weapon.heat * 100)}%`;
   }
-  weaponEl.textContent = `[F] ${p.weaponName.toUpperCase()}${status}`;
+  weaponEl.textContent = `[${scheme().fireKey}] ${p.weaponName.toUpperCase()}${status}`;
   weaponEl.style.color = p.color;
 
   // Survival: time, level, health, missile warning, red damage flash (Dogfight: all but time + level)
@@ -228,12 +229,36 @@ function line(x1, y1, x2, y2) {
   xctx.stroke();
 }
 
+// mouse steering: faint circle = full turn rate, small circle = dead zone, dot = where the "stick" is
+const stickPos = { x: 0, y: 0 };
+function drawMouseStick() {
+  const cx = xhair.width / 2;
+  const cy = xhair.height / 2;
+  const half = xhair.height / 2;
+  mouseStick(stickPos);
+  const len = Math.hypot(stickPos.x, stickPos.y);
+  const k = len > CONFIG.mouseFullAt ? CONFIG.mouseFullAt / len : 1; // stays on the circle
+  const x = cx + stickPos.x * k * half;
+  const y = cy + stickPos.y * k * half;
+  xctx.lineWidth = 1.5;
+  xctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+  ring(cx, cy, CONFIG.mouseFullAt * half);
+  ring(cx, cy, CONFIG.mouseDeadZone * half);
+  xctx.strokeStyle = 'rgba(255, 210, 0, 0.55)';
+  if (len > CONFIG.mouseDeadZone) line(cx, cy, x, y);
+  xctx.fillStyle = 'rgba(255, 210, 0, 0.9)';
+  xctx.beginPath();
+  xctx.arc(x, y, 4, 0, Math.PI * 2);
+  xctx.fill();
+}
+
 export function drawCrosshair(dt) {
   hitMarker.t = Math.max(0, hitMarker.t - dt);
   hitMarker.kill = Math.max(0, hitMarker.kill - dt);
   xctx.clearRect(0, 0, xhair.width, xhair.height);
   if (state.mode === 'ready' || state.exploding > 0) return;
   camera.updateMatrixWorld(); // project with this frame's camera
+  if (scheme().steer === 'mouse') drawMouseStick();
 
   // NPC view markers: red square + distance, fading out over the last 0.5 s
   if (state.world === 'open' && !state.multi) {

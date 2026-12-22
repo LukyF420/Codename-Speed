@@ -56,14 +56,20 @@ host picks it in the lobby. Survival keeps a best time per class.
 
 ## Controls
 
+Pick the controls in the menu (Settings, bottom left; hover over the dropdown to see the keys).
+Only the keys of the chosen controls work in flight. The picture of them is shown for 5 s when a
+flight starts.
+
+| Controls | Steer | Boost | Fire | Air brake |
+|----------|-------|-------|------|-----------|
+| WASD (default) | W A S D (W = nose down, flight-sim style) | Shift | left click | right click |
+| Arrow-Keys | arrow keys (Up = nose down) | Space | C | Ctrl |
+| Mouse | cursor away from the middle of the screen (above = nose up) | Shift | left click | right click |
+
 | Action | Keys |
 |--------|------|
-| Steer | WASD / arrow keys (W = nose down, flight-sim style) |
-| Boost | Shift or Space |
-| Air brake | Ctrl or right mouse button |
-| Fire | F or left mouse button |
 | Switch plane (menu) | A / D |
-| Speed class (Singleplayer menu) | dropdown or C |
+| Speed class (Singleplayer menu) | dropdown |
 | Sound (menu, bottom left) | Wind / Guns / Effects: on / off + volume |
 | Back to menu | Esc |
 | Ranking (Dogfight) | hold Tab |
