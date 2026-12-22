@@ -214,11 +214,17 @@ export function blockedByBuilding(from, to) {
 
 // "in view" = alive, on screen, within npcSpotRange and not hidden behind a building
 export function updateNpcSpotting(dt) {
+  updateSpotting(npcs, dt);
+}
+
+// the same for any list of planes with pos, spotted, markTime, unseenTime (Dogfight: the other
+// players and the NPCs). there(plane): it can be seen at all (alive / not exploding)
+export function updateSpotting(list, dt, there = (o) => o.alive) {
   camera.updateMatrixWorld();
-  for (const npc of npcs) {
+  for (const npc of list) {
     npc.markTime = Math.max(0, npc.markTime - dt);
     let inView = false;
-    if (npc.alive && npc.pos.distanceTo(camera.position) <= CONFIG.npcSpotRange) {
+    if (there(npc) && npc.pos.distanceTo(camera.position) <= CONFIG.npcSpotRange) {
       spotV.copy(npc.pos).project(camera);
       if (spotV.z < 1 && Math.abs(spotV.x) <= 1 && Math.abs(spotV.y) <= 1) {
         inView = !blockedByBuilding(camera.position, npc.pos);

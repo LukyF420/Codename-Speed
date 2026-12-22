@@ -103,6 +103,10 @@ function makePlayer(id) {
     exploding: false,
     pos: new THREE.Vector3(), vel: new THREE.Vector3(),
     crashVel: new THREE.Vector3(), // last velocity before a crash: the explosion keeps some of it
+    spotted: false, markTime: 0, unseenTime: 0, // Dogfight view marker (see updateSpotting in npcs.js)
+    isNpc: false,
+    target: NO_TARGET, // NPC: id of the player it hunts
+    huntsMe: false,    // NPC: it hunts us (set by mpnpcs.js)
   };
 }
 
@@ -122,7 +126,12 @@ function clearStates(p) {
   p.alive = false;
   p.firing = false;
   p.root.visible = false;
+  p.spotted = false;
+  p.markTime = 0;
+  p.target = NO_TARGET;
+  p.huntsMe = false;
   dropRemoteFire(p); // (their laser beam)
+  if (p.npcBeam) p.npcBeam.visible = false; // (NPC laser beam, mpnpcs.js)
 }
 
 // list: [{ id, name, skin, slot, flying }] without ourselves
@@ -158,7 +167,10 @@ export function receiveState(buffer) {
   const d = new DataView(buffer);
   const p = others.get(d.getUint8(1));
   const s = p && p.flying && unpack(d);
-  if (!s) return;
+  if (s) addState(p, s);
+}
+
+function addState(p, s) {
   const last = p.states[p.states.length - 1];
   if (last && s.time <= last.time) return; // overtaken by a newer one
   const now = performance.now();
@@ -185,9 +197,14 @@ function between(a, b, t, p) {
   p.model.rotation.z = a.bank + (b.bank - a.bank) * t;
 }
 
-// now: time of this frame in ms
+// now: time of this frame in ms. (Dogfight NPC planes are moved the same way.)
 export function updatePlayers(dt, now) {
-  for (const p of others.values()) {
+  for (const p of others.values()) updatePlane(p, dt, now);
+  for (const v of npcViews.values()) updatePlane(v, dt, now);
+}
+
+function updatePlane(p, dt, now) {
+  { // (one plane)
     const away = performance.now() - p.lastSeen > CONFIG.netAwayTime * 1000;
     p.shown = p.flying && !away && p.states.length > 0;
     if (!p.shown) {
@@ -196,7 +213,7 @@ export function updatePlayers(dt, now) {
       p.firing = false;
       p.clock = null; // start fresh when the player is back
       if (away) p.states.length = 0;
-      continue;
+      return;
     }
 
     // our playback clock runs at normal speed and is only nudged toward where it should be
@@ -228,6 +245,7 @@ export function updatePlayers(dt, now) {
     p.exploding = exploding;
     p.alive = !exploding && !(a.flags & BLINKING);
     p.firing = (a.flags & FIRING) !== 0;
+    p.target = a.target ?? NO_TARGET;
     // gone while exploding, blinking right after a respawn (like the own plane)
     p.root.visible = !exploding && (!(a.flags & BLINKING) || Math.floor(now / 83) % 2 === 0);
 
@@ -243,4 +261,75 @@ export function updatePlayers(dt, now) {
 // flight over (or a new one starts): forget all positions
 export function resetPlayers() {
   for (const p of others.values()) clearStates(p);
+  for (const v of npcViews.values()) clearStates(v);
+}
+
+// ============================================================================
+// Dogfight NPC planes, as everyone sees them (the host flies them: mpnpcs.js). The host sends
+// all of them in one message: type, then per NPC 40 bytes = the 36 of a plane state (id = NPC
+// number) + the id of the player it hunts (NO_TARGET: nobody).
+// ============================================================================
+export const NO_TARGET = 255;
+const TYPE_NPCS = 2;
+const NPC_SIZE = 40;
+export const NPC_FLAGS = { EXPLODING, FIRING };
+export const npcViews = new Map(); // NPC number -> plane (like a player, isNpc = true)
+
+// skins: plane id per NPC number ([] = none)
+export function setNpcViews(skins) {
+  for (const v of npcViews.values()) {
+    clearStates(v);
+    removeModel(v);
+    v.engineMat.dispose();
+    openGroup.remove(v.root);
+  }
+  npcViews.clear();
+  skins.forEach((skin, k) => {
+    const v = makePlayer(k);
+    v.isNpc = true;
+    v.flying = true;
+    v.skin = skin;
+    v.plane = SKINS.find((s) => s.id === skin);
+    v.name = `NPC ${v.plane.name}`;
+    v.color = '#ff3355';
+    const built = v.plane.build(v.engineMat);
+    v.model = built.group;
+    v.engines = built.engines;
+    v.root.add(v.model);
+    npcViews.set(k, v);
+  });
+}
+
+// list: [{ pos, quat, speed, bank, flags, jump, target }] in NPC number order; now: ms
+export function packNpcs(list, now) {
+  const buffer = new ArrayBuffer(1 + list.length * NPC_SIZE);
+  new DataView(buffer).setUint8(0, TYPE_NPCS);
+  list.forEach((n, k) => {
+    const d = new DataView(buffer, 1 + k * NPC_SIZE, NPC_SIZE);
+    d.setUint8(1, k);
+    d.setUint8(2, n.flags);
+    d.setUint8(3, n.jump % 256);
+    d.setUint32(4, Math.round(now * 10));
+    n.pos.toArray().forEach((v, i) => d.setFloat32(8 + i * 4, v));
+    n.quat.toArray().forEach((v, i) => d.setInt16(20 + i * 2, Math.round(clamp(v, -1, 1) * 32767)));
+    d.setFloat32(28, n.speed);
+    d.setFloat32(32, n.bank);
+    d.setUint8(36, n.target);
+  });
+  return buffer;
+}
+
+export const isNpcBatch = (buffer) => buffer instanceof ArrayBuffer && buffer.byteLength > 1 &&
+  (buffer.byteLength - 1) % NPC_SIZE === 0 && buffer.byteLength <= 1 + 8 * NPC_SIZE &&
+  new DataView(buffer).getUint8(0) === TYPE_NPCS;
+
+export function receiveNpcBatch(buffer) {
+  for (let k = 0; k < (buffer.byteLength - 1) / NPC_SIZE; k++) {
+    const d = new DataView(buffer, 1 + k * NPC_SIZE, NPC_SIZE);
+    const v = npcViews.get(d.getUint8(1));
+    const s = v && unpack(d);
+    if (!s) continue;
+    s.target = d.getUint8(36);
+    addState(v, s);
+  }
 }

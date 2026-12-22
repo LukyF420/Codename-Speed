@@ -57,12 +57,15 @@ src/npcs.js         NPC planes: paths, movement, view markers, damage
 src/survival.js     Survival: hunter AI + obstacle avoidance, hunter weapons, player health, levels,
                     health packs + boost packs
 src/weapons.js      machine guns, rockets + lock-on, laser; the other players' shots (only drawn)
-src/players.js      multiplayer: the other players' planes (states, smoothing)
-src/hud.js          HUD text, plane dropdown, crosshairs, NPC markers, Survival HUD + edge arrows
+src/players.js      multiplayer: the other players' planes + the Dogfight NPCs as seen (states, smoothing)
+src/hud.js          HUD text, plane dropdown, crosshairs, view markers (NPCs, Dogfight planes), Survival HUD
+                    + edge arrows
 src/menu.js         menu screens (name, main, Singleplayer, Multiplayer) + player name
 src/net.js          multiplayer connections (PeerJS): host, guest, heartbeat
 src/lobby.js        multiplayer lobby: create / join, player list, match + NPC settings, invite link,
                     start / end of a flight
+src/mpnpcs.js       Dogfight NPC planes: the host flies them (Survival hunters, nearest player), sends
+                    them; everyone draws their shots and checks hits on the own plane
 src/dogfight.js     multiplayer Dogfight: hits, health, kills, match time, shared packs, respawn,
                     kill feed + ranking
 src/main.js         entry point: input, game flow, flight physics, camera, main loop
@@ -99,7 +102,7 @@ Lobby (built):
 - Esc doesn't leave the lobby (it would end it for everyone), only the button does.
 - Values: Multiplayer block in `CONFIG`.
 
-Flying together (built, `state.multi`, no NPC planes yet):
+Flying together (built, `state.multi`):
 - The host picks the match in the lobby (`lobby.match`): Dogfight 3 / 5 / 10 min / no limit
   (default 5) or "Fly together" (no weapons). It can't change while a flight runs.
 - The host starts it for everyone (`lobby.flight`); guests can join later. Each player has a `slot`
@@ -135,12 +138,32 @@ Dogfight (built, `state.dogfight`, dogfight.js; values: Dogfight block in `CONFI
 - Time runs on the host (also while its tab is hidden: setInterval). At the end, or when the
   host presses R twice, everyone sees the final ranking for 8 s, then all are back in the lobby.
 - HUD: health bar, match time (top), kill feed (top right), kills in the player list, ranking
-  while Tab is held.
+  while Tab is held. The other players are NOT shown all the time: like NPCs in Open World they get
+  a view marker (square in their color + name + distance for 3 s when they come into view, see
+  `updateSpotting` in npcs.js). "Fly together" keeps the always-visible name tags.
 
-Planned, not built yet:
-- NPCs are optional and configured by the host in the lobby (number 0-8, easy / normal / hard).
-  An NPC hunts the player nearest to it and switches when another player gets closer (with a
-  small margin, so it doesn't flip-flop).
+Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONFIG`):
+- Optional, set by the host in the lobby: 0-8 (default 0), easy / normal / hard; Dogfight only,
+  can't change while a flight runs. Types in turn: Arrow, Twin, Stingray, Halo, Arrow, ...
+- The host's game flies them with the Survival hunter AI (`flyHunter`: chase with a lead, dodge
+  buildings, break off attack runs). Each hunts the nearest player in the air (also protected
+  ones; it only fires at players that can be hit) and switches only when another one is 10 %
+  closer. NPCs don't attack each other. Shot down: back after 5 s, ≥ 1.5 km from every player.
+- Levels (× Survival start values): easy 85 % speed, slower turns, half damage, wider spread,
+  fewer rockets; normal = Survival start; hard 105 % speed, faster turns, +50 % damage, tighter
+  aim, more rockets.
+- The host sends all NPCs 30 times per second in one fast message (type 2: per NPC the 36-byte
+  plane state + the id of the player it hunts); everyone (host too) shows them like players.
+  When the host's tab is hidden they stop and disappear for everyone until it is back.
+- Weapons: the host decides when an NPC fires (FIRING flag; rockets as `nrocket`). Every game
+  draws the shots itself and only hits on the OWN plane count (`hurtHook` in survival.js); the
+  damage goes to the host as `hurt`.
+- Your hits on NPCs: your screen decides (`hit` with `npc`), the host keeps their health. They
+  take the same `dogfightDamage` share as players. **An NPC kill counts like a player kill**
+  (score, boost refill). Shot down by an NPC = a death without a kill for anyone. Ramming an
+  NPC blows up both (no kill); a crash within 5 s of a player's hit = that player's kill.
+- HUD: NPC view markers (red square + distance), red edge arrows for NPCs hunting you within
+  800 m, orange for their rockets at you, "MISSILE" warning.
 
 ## Game modes
 

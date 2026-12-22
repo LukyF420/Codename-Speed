@@ -14,10 +14,10 @@ import { setMessage, updateHud, drawCrosshair, refreshSkinOptions, showReward, f
 import { unlock } from './rewards.js';
 import { showScreen, menuKey } from './menu.js';
 import { lobby, updateLobby, connectGame, leaveFlight, mySlot } from './lobby.js';
-import { others, updatePlayers, resetPlayers, playerSpawn, countJump } from './players.js';
+import { others, npcViews, updatePlayers, resetPlayers, playerSpawn, countJump } from './players.js';
 import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoostPacks, updateBoostPacks,
   showHealthPacks, fullHealth, setBoostPackCount } from './survival.js';
-import { dogfightHooks, beginDogfight, stopDogfight, updateDogfight, reportCrash, respawnPoint } from './dogfight.js';
+import { dogfightHooks, beginDogfight, stopDogfight, updateDogfight, spotPlanes, reportCrash, respawnPoint } from './dogfight.js';
 
 // ============================================================================
 // Input
@@ -180,8 +180,8 @@ connectGame({
 
 // Crash anywhere: blow up, then respawn after CONFIG.explosionTime (see updateFlight).
 // Dogfight: report = tell the host (not when the host's message caused it); ram = id of the rammed player
-function crash(report = true, ram = -1) {
-  if (state.dogfight && report) reportCrash(ram);
+function crash(report = true, ram = -1, ramNpc = -1) {
+  if (state.dogfight && report) reportCrash(ram, ramNpc);
   triggerExplosion(ship.position, forward.clone().multiplyScalar(state.speed));
   state.exploding = state.dogfight ? CONFIG.dogfightRespawn : CONFIG.explosionTime;
   state.speed = 0;
@@ -330,8 +330,8 @@ function updateFlight(dt) {
     const p = ship.position;
     let hit = p.y < 1;
     if (!hit) hit = (state.world === 'race' ? raceGrid : cityGrid).pointHits(p.x, p.y, p.z, 1.5, 1);
-    // ramming an NPC plane blows up both
-    if (!hit && state.world === 'open') {
+    // ramming an NPC plane blows up both (Dogfight NPCs: see below)
+    if (!hit && state.world === 'open' && !state.multi) {
       for (const npc of npcs) {
         if (npc.alive && npc.pos.distanceTo(p) < CONFIG.npcHitRadius + 1.5) {
           destroyNpc(npc);
@@ -345,6 +345,9 @@ function updateFlight(dt) {
     if (state.dogfight) {
       for (const o of others.values()) {
         if (o.alive && o.pos.distanceTo(p) < CONFIG.npcHitRadius + 1.5) { crash(true, o.id); return; }
+      }
+      for (const v of npcViews.values()) {
+        if (v.alive && v.pos.distanceTo(p) < CONFIG.npcHitRadius + 1.5) { crash(true, -1, v.id); return; }
       }
     }
   }
@@ -516,6 +519,7 @@ function tick() {
   if (!state.multi || state.dogfight) updateWeapons(dt); // no weapons while just flying together
   updateCamera(dt);
   if (state.world === 'open' && !state.multi && (state.mode === 'playing' || state.mode === 'finished')) updateNpcSpotting(dt);
+  if (state.dogfight) spotPlanes(dt); // view markers for the other players + NPCs
   if (state.world === 'open' && !state.survival && !state.multi && state.mode !== 'ready') checkKillRewards(); // not in Survival
   updateSpeedLines(dt);
   updateExplosions(dt);

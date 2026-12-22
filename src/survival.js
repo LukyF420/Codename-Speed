@@ -9,7 +9,7 @@ import { buildings, cityGrid, worldHalf, wallDistance, healthPackSpots, boostPac
 import { ship, plane } from './planes.js';
 import { triggerExplosion } from './effects.js';
 import { npcs, destroyNpc, blockedByBuilding } from './npcs.js';
-import { segmentPointDistance } from './weapons.js';
+import { segmentPointDistance, selfTarget } from './weapons.js';
 
 const deg = THREE.MathUtils.degToRad;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -56,13 +56,19 @@ const hunterSpeed = (npc) =>
 // ============================================================================
 // Player health
 // ============================================================================
-function damagePlayer(amount, quiet = false) {
+// Dogfight: hits by NPC planes are not taken here but reported to the host (mpnpcs.js sets fn)
+export const hurtHook = { fn: null };
+
+// owner: number of the NPC that fired (Dogfight), -1 = unknown
+function damagePlayer(amount, quiet = false, owner = -1) {
   if (!playerAlive() || state.invulnerable > 0) return;
+  if (hurtHook.fn) { hurtHook.fn(amount, owner); return; }
   state.health = Math.max(0, state.health - amount);
   state.hurt = Math.min(1, Math.max(state.hurt, 0.45) + amount * 0.02);
   state.shake = Math.max(state.shake, 0.5);
   if (!quiet) beep(90, 0.12, 'sawtooth', 0.12);
 }
+export const hurtPlayer = damagePlayer; // (Dogfight NPC lasers, mpnpcs.js)
 
 // ============================================================================
 // Health packs — the only way to heal: one in each corner, slightly above the ground.
@@ -212,7 +218,7 @@ export function updateBoostPacks(dt) {
 const MAX_BULLETS = 200;
 const TRACER_LEN = 10;
 const bullets = Array.from({ length: MAX_BULLETS }, () => ({
-  active: false, life: 0, pos: new THREE.Vector3(), prev: new THREE.Vector3(), vel: new THREE.Vector3(),
+  active: false, life: 0, pos: new THREE.Vector3(), prev: new THREE.Vector3(), vel: new THREE.Vector3(), owner: -1,
 }));
 const bulletPositions = new Float32Array(MAX_BULLETS * 6);
 const bulletGeo = new THREE.BufferGeometry();
@@ -224,10 +230,12 @@ const bulletLines = new THREE.LineSegments(bulletGeo, new THREE.LineBasicMateria
 bulletLines.frustumCulled = false;
 scene.add(bulletLines);
 
-function fireBullet(origin, dir, baseVel) {
+// owner: the firing NPC's number (Dogfight), -1 in Survival
+export function fireBullet(origin, dir, baseVel, owner = -1) {
   const b = bullets.find((x) => !x.active);
   if (!b) return;
   b.active = true;
+  b.owner = owner;
   b.pos.copy(origin);
   b.prev.copy(origin);
   b.vel.copy(dir).multiplyScalar(CONFIG.hunterBulletSpeed).add(baseVel);
@@ -244,7 +252,7 @@ function updateBullets(dt) {
     b.pos.addScaledVector(b.vel, dt);
     let dead = b.life <= 0;
     if (!dead && playerAlive() && segmentPointDistance(b.prev, b.pos, ship.position) < CONFIG.playerHitRadius) {
-      damagePlayer(CONFIG.hunterGunDamage);
+      damagePlayer(CONFIG.hunterGunDamage, false, b.owner);
       dead = true;
     }
     if (!dead && solidAt(b.pos)) dead = true;
@@ -266,7 +274,7 @@ function updateBullets(dt) {
 // ============================================================================
 const rocketGeo = new THREE.CylinderGeometry(0.2, 0.2, 1.8, 8).rotateX(Math.PI / 2); // along Z
 const rocketMat = paint(0x3a3a40, 0.5, 0.4);
-export const enemyRockets = Array.from({ length: 6 }, () => {
+export const enemyRockets = Array.from({ length: 12 }, () => {
   const group = new THREE.Group();
   group.add(new THREE.Mesh(rocketGeo, rocketMat));
   const flame = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -277,13 +285,17 @@ export const enemyRockets = Array.from({ length: 6 }, () => {
   group.add(flame);
   group.visible = false;
   scene.add(group);
-  return { group, active: false, pos: group.position, dir: new THREE.Vector3(), life: 0, speed: 0 };
+  return { group, active: false, pos: group.position, dir: new THREE.Vector3(), life: 0, speed: 0, target: null, owner: -1 };
 });
 
-function launchRocket(origin, dir) {
+// target: what it homes in on ({ pos, alive }): you (selfTarget), or in a Dogfight another
+// player (only drawn there: it blows up when it reaches them; it still hits you if it meets you)
+export function launchRocket(origin, dir, target = selfTarget, owner = -1) {
   const r = enemyRockets.find((x) => !x.active);
   if (!r) return;
   r.active = true;
+  r.target = target;
+  r.owner = owner;
   r.group.visible = true;
   r.pos.copy(origin);
   r.dir.copy(dir);
@@ -312,8 +324,9 @@ function updateRockets(dt) {
     if (!r.active) continue;
     r.life -= dt;
     if (r.life <= 0) { removeRocket(r, true); continue; }
-    if (playerAlive()) { // homing, limited by the turn rate
-      rocketTo.subVectors(ship.position, r.pos).normalize();
+    const t = r.target;
+    if (t && t.alive) { // homing, limited by the turn rate
+      rocketTo.subVectors(t.pos, r.pos).normalize();
       const angle = r.dir.angleTo(rocketTo);
       const maxTurn = CONFIG.hunterRocketTurnRate * dt;
       if (angle <= maxTurn) r.dir.copy(rocketTo);
@@ -327,9 +340,10 @@ function updateRockets(dt) {
     relTo.subVectors(r.pos, ship.position);           // ... and after this frame's move
     r.group.lookAt(rocketLook.copy(r.pos).sub(r.dir)); // +Z backward
     if (playerAlive() && segmentPointDistance(relFrom, relTo, ORIGIN) < CONFIG.playerHitRadius + 1.5) {
-      damagePlayer(CONFIG.hunterRocketDamage);
+      damagePlayer(CONFIG.hunterRocketDamage, false, r.owner);
       removeRocket(r, true);
-    } else if (solidAt(r.pos)) {
+    } else if (solidAt(r.pos) ||
+        (t && t !== selfTarget && t.alive && r.pos.distanceTo(t.pos) < CONFIG.npcHitRadius + 1)) {
       removeRocket(r, true);
     }
   }
@@ -338,7 +352,7 @@ function updateRockets(dt) {
 
 // a rocket is chasing you (for the MISSILE warning)
 export const missileIncoming = () => playerAlive() && enemyRockets.some(
-  (r) => r.active && r.pos.distanceTo(ship.position) < CONFIG.edgeArrowRange,
+  (r) => r.active && r.target === selfTarget && r.pos.distanceTo(ship.position) < CONFIG.edgeArrowRange,
 );
 
 // ============================================================================
@@ -351,7 +365,7 @@ const beamCoreMat = new THREE.MeshBasicMaterial({
 const beamGlowMat = new THREE.MeshBasicMaterial({
   color: 0xff2a6d, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false,
 });
-function makeBeam() {
+export function makeBeam() {
   const g = new THREE.Group();
   const core = new THREE.Mesh(beamGeo, beamCoreMat);
   core.scale.set(0.15, 1, 0.15);
@@ -377,15 +391,16 @@ const muzzle = new THREE.Vector3();
 const aim = new THREE.Vector3();
 const playerVel = new THREE.Vector3();
 
-// a random point near the map edge, at least survivalSpawnMin from you, high enough
-function spawnHunter(npc) {
+// a random point near the map edge, at least survivalSpawnMin from you (Dogfight: from every
+// player in `away`), high enough
+export function spawnHunter(npc, away = [ship.position]) {
   const edge = worldHalf - 300;
   for (let tries = 0; tries < 50; tries++) {
     const a = Math.random() * Math.PI * 2;
     // a point on the square near the border, in direction a
     const s = edge / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
     npc.pos.set(Math.cos(a) * s, 0, Math.sin(a) * s);
-    if (Math.hypot(npc.pos.x - ship.position.x, npc.pos.z - ship.position.z) >= CONFIG.survivalSpawnMin) break;
+    if (away.every((p) => Math.hypot(npc.pos.x - p.x, npc.pos.z - p.z) >= CONFIG.survivalSpawnMin)) break;
   }
   npc.pos.y = Math.max(heightAt(npc.pos.x, npc.pos.z) + 60, 150 + Math.random() * 150);
   const h = npc.hunt;
@@ -422,41 +437,54 @@ export function resetHunters() {
   state.hurt = 0;
   state.heal = 0;
   for (const npc of npcs) {
-    if (!npc.hunt) {
-      npc.hunt = { dir: new THREE.Vector3(), beam: npc.skin.weapon === 'laser' ? makeBeam() : null };
-    }
+    ensureHunt(npc);
     spawnHunter(npc);
   }
+}
+
+// hunter data of an NPC plane (made once). target / speed / turn: see flyHunter
+export function ensureHunt(npc) {
+  npc.hunt ??= { dir: new THREE.Vector3(), beam: npc.skin.weapon === 'laser' ? makeBeam() : null };
+  return npc.hunt;
 }
 
 // hide all enemy shots and the health packs (start / back to the menu)
 export function clearHunterShots() {
   resetPacks(false);
+  clearEnemyShots();
+}
+
+// hide all enemy bullets, rockets and hunter laser beams
+export function clearEnemyShots() {
   bullets.forEach((b) => { b.active = false; });
   bulletGeo.setDrawRange(0, 0);
   enemyRockets.forEach((r) => removeRocket(r, false));
   for (const npc of npcs) if (npc.hunt && npc.hunt.beam) npc.hunt.beam.visible = false;
 }
 
-function flyHunter(npc, dt) {
+// Fly one hunter for dt. It chases h.target ({ pos, vel, alive }; null = none: circle around)
+// at h.speed (m/s), turning at most h.turn (rad/s). Flying into something: h.crashed(npc), else
+// it counts as your kill (Survival).
+export function flyHunter(npc, dt) {
   const h = npc.hunt;
-  const speed = hunterSpeed(npc);
-  let rate = CONFIG.hunterTurnRate;
+  const speed = h.speed;
+  let rate = h.turn;
+  const T = h.target;
 
   h.breakOff = Math.max(0, h.breakOff - dt);
-  if (playerAlive()) {
-    const dist = toPlayer.subVectors(ship.position, npc.pos).length();
+  if (T && T.alive) {
+    const dist = toPlayer.subVectors(T.pos, npc.pos).length();
     if (dist < CONFIG.hunterBreakOff && h.breakOff === 0) h.breakOff = CONFIG.hunterBreakOffTime;
     if (h.breakOff > 0) {
-      // attack run over: pull away from you (mostly sideways/level), then come around again
-      desired.subVectors(npc.pos, ship.position);
+      // attack run over: pull away from the target (mostly sideways/level), then come around again
+      desired.subVectors(npc.pos, T.pos);
       desired.y *= 0.3;
       desired.normalize();
       if (h.breakOff > CONFIG.hunterBreakOffTime - 0.8) rate = CONFIG.hunterAvoidTurnRate; // sharp break
     } else {
-      // chase: aim a little ahead of where you are going
+      // chase: aim a little ahead of where the target is going
       const lead = Math.min(dist / speed, 2) * 0.5;
-      desired.copy(ship.position).addScaledVector(forward, state.speed * lead).sub(npc.pos).normalize();
+      desired.copy(T.pos).addScaledVector(T.vel, lead).sub(npc.pos).normalize();
     }
   } else {
     // you're gone: circle around
@@ -513,10 +541,11 @@ function flyHunter(npc, dt) {
   npc.root.lookAt(look.copy(npc.pos).sub(h.dir)); // +Z backward = nose (-Z) forward
   npc.model.rotation.z = npc.bank;
 
-  // flew into a building / the ground / the border: counts as your kill
+  // flew into a building / the ground / the border: counts as your kill (Dogfight: h.crashed)
   if (state.mode === 'playing' &&
       (solidAt(npc.pos) || wallDistance(npc.pos) < 1 || npc.pos.y > CONFIG.worldCeiling - 1)) {
-    destroyNpc(npc);
+    if (h.crashed) h.crashed(npc);
+    else destroyNpc(npc);
   }
 }
 
@@ -583,8 +612,10 @@ function hunterWeapons(npc, dt) {
   }
 }
 
+// Survival: the hunters chase you
+const me = { pos: ship.position, vel: new THREE.Vector3(), get alive() { return playerAlive(); } };
+
 // per frame in Survival
-let missileBeepIn = 0;
 export function updateHunters(dt) {
   const flying = state.mode === 'playing' || state.mode === 'over';
 
@@ -593,6 +624,7 @@ export function updateHunters(dt) {
   state.hurt = Math.max(0, state.hurt - dt * 1.5);
   state.heal = Math.max(0, state.heal - dt * 1.2);
 
+  me.vel.copy(forward).multiplyScalar(state.speed);
   for (const npc of npcs) {
     const h = npc.hunt;
     if (!npc.alive) {
@@ -601,14 +633,22 @@ export function updateHunters(dt) {
       if (npc.respawnIn <= 0 && flying) spawnHunter(npc);
       continue;
     }
+    h.target = me;
+    h.speed = hunterSpeed(npc);
+    h.turn = CONFIG.hunterTurnRate;
+    h.crashed = null;
     if (flying) flyHunter(npc, dt);
     if (npc.alive && playerAlive()) hunterWeapons(npc, dt);
     else if (h.beam) h.beam.visible = false;
   }
+  updateEnemyShots(dt);
+}
+
+// enemy bullets + rockets fly (and hit you), MISSILE warning beeps (Survival + Dogfight NPCs)
+let missileBeepIn = 0;
+export function updateEnemyShots(dt) {
   updateBullets(dt);
   updateRockets(dt);
-
-  // missile warning beeps
   missileBeepIn -= dt;
   if (missileIncoming() && missileBeepIn <= 0) {
     beep(1400, 0.08, 'square', 0.06);

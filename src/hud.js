@@ -9,9 +9,9 @@ import { state, hitMarker, forward } from './state.js';
 import { rings, wallDistance, ceilingDistance } from './world.js';
 import { ship, SKINS, plane, setSkin } from './planes.js';
 import { npcs } from './npcs.js';
-import { weapon, aimPoint, rocketAtMe } from './weapons.js';
+import { weapon, aimPoint, rocketAtMe, selfTarget } from './weapons.js';
 import { isUnlocked, requirement } from './rewards.js';
-import { others } from './players.js';
+import { others, npcViews } from './players.js';
 import { enemyRockets, missileIncoming, healthPacks, boostPacks, fullHealth } from './survival.js';
 
 // m:ss
@@ -92,7 +92,7 @@ export function updateHud() {
     survLevelEl.textContent = state.level;
   }
   if (health) healthFillEl.style.width = `${((state.health / fullHealth()) * 100).toFixed(1)}%`;
-  const missile = (surv && missileIncoming()) || (state.dogfight && inGame && rocketAtMe());
+  const missile = (surv && missileIncoming()) || (state.dogfight && inGame && (rocketAtMe() || missileIncoming()));
   missileEl.style.display = missile ? 'block' : 'none';
   hurtEl.style.opacity = health ? state.hurt.toFixed(3) : '0';
   healEl.style.opacity = health ? state.heal.toFixed(3) : '0';
@@ -145,7 +145,38 @@ function edgeArrow(pos, color, range = CONFIG.edgeArrowRange, label = '') {
   xctx.globalAlpha = 1;
 }
 
-// name + distance over every other player's plane, also behind buildings; arrow when off screen
+// Dogfight: the other players and the NPCs get a view marker like the NPCs in Open World (square
+// + distance for npcMarkTime when they come into view, see spotPlanes in dogfight.js); players
+// in their color with their name. NPCs hunting you nearby: red edge arrows, their rockets at you: orange.
+function drawMatchMarkers() {
+  xctx.lineWidth = 2;
+  xctx.textAlign = 'center';
+  for (const o of [...others.values(), ...npcViews.values()]) {
+    if (!o.shown || o.exploding) continue;
+    if (o.isNpc && o.huntsMe) edgeArrow(o.pos, '#ff3355');
+    if (o.markTime <= 0) continue;
+    const s = toScreen(o.pos, screenB);
+    if (!s.ok) continue;
+    const d = o.pos.distanceTo(camera.position);
+    const half = clamp(4000 / d, 10, 40);
+    const color = o.isNpc ? '#ff3355' : o.color;
+    xctx.globalAlpha = Math.min(1, o.markTime / 0.5);
+    xctx.strokeStyle = color;
+    xctx.fillStyle = color;
+    xctx.strokeRect(s.x - half, s.y - half, half * 2, half * 2);
+    xctx.font = '12px "Segoe UI", sans-serif';
+    xctx.fillText(`${Math.round(d)} m`, s.x, s.y + half + 14);
+    if (!o.isNpc) {
+      xctx.font = '700 14px "Segoe UI", sans-serif';
+      xctx.fillText(o.name, s.x, s.y - half - 6);
+    }
+  }
+  xctx.globalAlpha = 1;
+  for (const r of enemyRockets) if (r.active && r.target === selfTarget) edgeArrow(r.pos, '#ffaa33');
+}
+
+// Fly together: name + distance over every other player's plane, also behind buildings; arrow
+// when off screen
 function drawPlayerTags() {
   xctx.shadowColor = '#000';
   xctx.shadowBlur = 4;
@@ -203,7 +234,7 @@ export function drawCrosshair(dt) {
   camera.updateMatrixWorld(); // project with this frame's camera
 
   // NPC view markers: red square + distance, fading out over the last 0.5 s
-  if (state.world === 'open') {
+  if (state.world === 'open' && !state.multi) {
     xctx.lineWidth = 2;
     xctx.shadowBlur = 0;
     xctx.strokeStyle = '#ff3355';
@@ -267,10 +298,8 @@ export function drawCrosshair(dt) {
     }
   }
 
-  if (state.multi) {
-    drawPlayerTags();
-    if (!state.dogfight) return; // just flying together: no weapons, no crosshair
-  }
+  if (state.dogfight) drawMatchMarkers();
+  else if (state.multi) return drawPlayerTags(); // just flying together: no weapons, no crosshair
 
   // aim assist zone (guns + laser): faint corner brackets around the normal crosshair position
   if (plane().weapon !== 'rocket') {

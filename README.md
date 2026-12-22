@@ -24,11 +24,16 @@ The host chooses the match:
   the most kills wins. Shot down = back after 3 s, far away from the others, with 2 s of
   protection (firing ends it). A crash right after being hit counts as the hitter's kill;
   ramming someone blows up both. Boost and health packs are shared. Hold **Tab** for the ranking.
+  The other planes aren't shown all the time: they get a marker for a few seconds when they come
+  into view.
+- **NPC planes** (Dogfight, optional): the host adds 0–8 and picks easy, normal or hard. Each one
+  hunts the player nearest to it. Shooting one down counts like a player kill; being shot down by
+  one counts as a death.
 - With 4, 6 and 8 players in a flight, 2 more boost packs appear each time.
 - **Fly together:** no weapons, just flying over the city.
 
 R goes back to the lobby (as the host: press it twice; in a Dogfight this shows the final
-ranking, then everyone is back in the lobby). NPC planes in multiplayer are coming next.
+ranking, then everyone is back in the lobby).
 
 There is no game server: guests connect directly to the host's browser (WebRTC). The host and
 the guests can therefore see each other's IP address, and so can the connection services used

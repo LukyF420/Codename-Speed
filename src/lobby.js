@@ -6,7 +6,8 @@ import { state } from './state.js';
 import { SKINS, plane } from './planes.js';
 import { cleanName, playerName, showScreen, onScreen } from './menu.js';
 import { startHost, startGuest, sendToHost, sendToGuest, sendFastToHost, sendFastToGuest, acceptGuest, dismissGuest, leave } from './net.js';
-import { PLAYER_COLORS, others, setOthers, receiveState, stampState, isState, packSelf } from './players.js';
+import { PLAYER_COLORS, others, setOthers, receiveState, stampState, isState, packSelf, isNpcBatch, receiveNpcBatch }
+  from './players.js';
 import { netStatusEls, createBtn, joinBtn, leaveBtn, copyBtn, inviteBox, inviteInput, inviteNoteEl,
   playerListEl, playerCountEl, npcCountSelect, npcLevelSelect, npcNoteEl, matchSelect, startNoteEl,
   startBtn, flightListEl, noticeEl } from './dom.js';
@@ -97,11 +98,14 @@ function render() {
     return row;
   }));
   inviteBox.style.display = host ? '' : 'none';
-  npcCountSelect.disabled = !host;
-  npcLevelSelect.disabled = !host || lobby.npcs.count === 0;
+  // NPC planes: Dogfight only, can't change while a flight runs
+  const npcsFixed = !host || lobby.flight || !lobby.match.dogfight;
+  npcCountSelect.disabled = npcsFixed;
+  npcLevelSelect.disabled = npcsFixed || lobby.npcs.count === 0;
   npcCountSelect.value = lobby.npcs.count;
   npcLevelSelect.value = lobby.npcs.level;
-  npcNoteEl.textContent = host ? 'NPC planes are coming in the next update.' : 'set by the host';
+  npcNoteEl.textContent = !lobby.match.dogfight ? 'Dogfight only'
+    : host ? 'They hunt the nearest player.' : 'set by the host';
   matchSelect.disabled = !host || lobby.flight; // (can't change while a flight runs)
   matchSelect.value = matchValue(lobby.match);
   startBtn.textContent = lobby.flight ? 'Join flight (Enter)' : 'Start (Enter)';
@@ -318,7 +322,11 @@ function join() {
       sendToHost({ t: 'hello', version: CONFIG.netVersion, name: playerName(), skin: sentSkin });
     },
     message: guestMessage,
-    fast(buffer) { if (state.multi && isState(buffer)) receiveState(buffer); },
+    fast(buffer) {
+      if (!state.multi) return;
+      if (isState(buffer)) receiveState(buffer);
+      else if (state.dogfight && isNpcBatch(buffer)) receiveNpcBatch(buffer); // (from the host only)
+    },
     fail(reason) { exitLobby('join', REASONS[reason]); },
   });
 }
@@ -357,8 +365,8 @@ copyBtn.addEventListener('click', async () => {
 for (const select of [npcCountSelect, npcLevelSelect, matchSelect]) {
   select.addEventListener('change', () => {
     if (lobby.role !== 'host') return;
-    lobby.npcs = validNpcs({ count: Number(npcCountSelect.value), level: npcLevelSelect.value });
     if (!lobby.flight) {
+      lobby.npcs = validNpcs({ count: Number(npcCountSelect.value), level: npcLevelSelect.value });
       const fly = matchSelect.value === 'fly';
       lobby.match = validMatch({ dogfight: !fly, minutes: fly ? lobby.match.minutes : Number(matchSelect.value) });
     }

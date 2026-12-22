@@ -24,17 +24,17 @@ const shotDir = new THREE.Vector3();
 
 const obstaclesNow = () => (state.world === 'race' ? raceGrid : cityGrid); // lookup grid
 
-// Who can be shot: the NPC planes, or in a Dogfight the other players (dogfight.js fills `players`
-// and handles their hits). A target has pos, vel and alive.
+// Who can be shot: the NPC planes, or in a Dogfight the other players and the match's NPCs
+// (dogfight.js fills `targets` and handles their hits). A target has pos, vel and alive.
 const NO_TARGETS = [];
 export const combat = {
-  players: null,        // Dogfight: the other players, else null
-  hitPlayer: null,      // (player, damage) a hit on a player
+  targets: null,        // Dogfight: the other players + NPCs (as seen here), else null
+  hit: null,            // (target, damage, quiet) a hit on one of them
   rocketFired: null,    // (target or null) an own rocket was launched
 };
-const targets = () => combat.players ?? (state.world === 'open' ? npcs : NO_TARGETS);
+const targets = () => combat.targets ?? (state.world === 'open' ? npcs : NO_TARGETS);
 function hitTarget(t, amount, quiet = false) {
-  if (combat.players) combat.hitPlayer(t, amount, quiet);
+  if (combat.targets) combat.hit(t, amount, quiet);
   else damageNpc(t, amount, quiet);
 }
 

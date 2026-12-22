@@ -185,7 +185,7 @@ export const CONFIG = {
   edgeArrowRange: 800,     // m: off-screen hunters closer than this get a red arrow at the screen edge
 
   // Multiplayer
-  netVersion: 3,           // raise it whenever the messages between players change
+  netVersion: 4,           // raise it whenever the messages between players change
   netPing: 2,              // s between two "still here" messages
   netTimeout: 12,          // s without any message = connection lost
   netJoinTimeout: 20,      // s to reach the host before giving up
@@ -210,6 +210,17 @@ export const CONFIG = {
   dogfightHitSend: 100,    // ms: own hits are collected and sent to the host this often
   dogfightMaxHit: 60,      // the host ignores more damage than this in one message
   dogfightFeedTime: 5,     // s a line stays in the kill feed
+
+  // Dogfight NPC planes (host's lobby setting: number + level). They are Survival hunters that
+  // chase the player nearest to them. Kills on them count like player kills.
+  npcSwitchMargin: 0.1,    // another player must be this much closer (10 %) before an NPC switches
+  // speed: × their plane's cruise. turn: × hunterTurnRate. damage: × the hunter weapon damage.
+  // spread: × hunterGunSpread. rocketEvery: × hunterRocketInterval
+  npcLevels: {
+    easy: { speed: 0.85, turn: 0.8, damage: 0.5, spread: 2, rocketEvery: 1.5 },
+    normal: { speed: 0.99, turn: 1, damage: 1, spread: 1, rocketEvery: 1 },
+    hard: { speed: 1.1, turn: 1.2, damage: 1, spread: 1, rocketEvery: 1 },
+  },
 
   // Misc
   countdown: 3,

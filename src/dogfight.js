@@ -8,12 +8,14 @@ import { state, keys, hitMarker, fillBoost } from './state.js';
 import { beep } from './audio.js';
 import { openSpawn } from './world.js';
 import { ship } from './planes.js';
+import { updateSpotting } from './npcs.js';
 import { combat, selfTarget, rocketAtMe, showRemoteFire, launchRemoteRocket } from './weapons.js';
-import { packHook, setPack, healthPacks, boostPacks, fullHealth, updateHealthPacks } from './survival.js';
+import { packHook, setPack, healthPacks, boostPacks, fullHealth, updateHealthPacks, clearEnemyShots } from './survival.js';
 import { formatTime } from './hud.js';
 import { sendToHost, sendToGuest } from './net.js';
-import { PLAYER_COLORS, others } from './players.js';
+import { PLAYER_COLORS, others, npcViews } from './players.js';
 import { lobby, HOST_ID, connectMatch, endFlight } from './lobby.js';
+import { npcLink, npcName, simNpc, npcDown, npcRocket, startNpcs, stopNpcs, updateMatchNpcs } from './mpnpcs.js';
 
 // main.js sets explode(): blow up the own plane (shot down / rammed), without reporting it again
 export const dogfightHooks = { explode() {} };
@@ -25,6 +27,7 @@ const flying = (id) => !!inLobby(id)?.flying;
 const nameOf = (id) => inLobby(id)?.name ?? 'Someone';
 const HOW = ['shot', 'crash', 'ram'];
 const isId = (n) => Number.isInteger(n) && n >= 0 && n < 1e6;
+const isNpcNo = (n) => Number.isInteger(n) && n >= 0 && n < CONFIG.lobbyNpcMax;
 
 // ============================================================================
 // What every player knows (from the host's messages)
@@ -34,12 +37,15 @@ const view = {
   endsAt: 0,         // time is up at this moment (ms, own clock); 0 = no limit
   over: false,
   overAt: 0,
-  killedBy: -1,      // who shot us down last (-1: crashed)
+  killedBy: -1,      // who shot us down last (-1: crashed / an NPC)
+  killedNpc: -1,     // the NPC that shot us down (-1: none)
   killedHow: 'crash',
 };
 const feed = [];     // kill feed: { text, me, at }
-const playerList = []; // the other players: targets for the own weapons (weapons.js)
+const playerList = []; // the other players + the NPCs: targets for the own weapons (weapons.js)
 const pending = new Map(); // own hits not sent yet: player id -> damage
+const pendingNpc = new Map(); // ... on NPCs: NPC number -> damage
+const pendingHurt = new Map(); // damage NPCs did to us, not sent yet: NPC number -> damage
 let lastSend = 0;
 
 // ============================================================================
@@ -111,8 +117,9 @@ function finishMatch() {
   toAll(scoreMessage());
 }
 
-// a player is down. by: who gets the kill (-1: nobody). how: shot | crash | ram
-function kill(to, by, how) {
+// a player is down. by: who gets the kill (-1: nobody). how: shot | crash | ram.
+// byNpc: the NPC that shot them down (no kill for anyone, still a death)
+function kill(to, by, how, byNpc = -1) {
   const t = record(to);
   if (!t) return;
   t.deaths++;
@@ -121,9 +128,35 @@ function kill(to, by, how) {
   t.lastHitBy = -1;
   const killer = by !== to ? record(by) : null;
   if (killer) killer.kills++;
-  toAll({ t: 'kill', by: killer ? by : -1, to, how });
+  toAll({ t: 'kill', by: killer ? by : -1, to, how, nby: byNpc });
   toAll(scoreMessage());
 }
+
+// an NPC is down: back after npcRespawn. A player's kill on it counts like a player kill.
+function killNpc(k, by, how) {
+  const npc = simNpc(k);
+  if (!npc || !npc.alive) return;
+  npcDown(k);
+  const killer = record(by);
+  if (killer) killer.kills++;
+  toAll({ t: 'kill', by: killer ? by : -1, to: -1, npc: k, how });
+  toAll(scoreMessage());
+}
+
+// a hit by a player in the last dogfightCrashCredit seconds: they get the kill if it crashes
+const creditOf = (r, t) => (r.lastHitBy >= 0 && t - r.lastHitAt < CONFIG.dogfightCrashCredit * 1000 ? r.lastHitBy : -1);
+
+// host: the NPCs' own events (mpnpcs.js)
+npcLink.rocket = (k, to) => toAll({ t: 'nrocket', n: k, to });
+npcLink.crashed = (k) => {
+  const npc = simNpc(k);
+  if (npc) killNpc(k, creditOf(npc.hunt, now()), 'crash');
+};
+// every player: an NPC hit us (sent with the own hits)
+npcLink.hurt = (amount, k) => {
+  if (!state.dogfight || view.over) return;
+  pendingHurt.set(k, (pendingHurt.get(k) || 0) + amount);
+};
 
 // where the host last saw a player (for the ramming check)
 function posOf(id) {
@@ -137,7 +170,22 @@ function hostMessage(id, msg) {
   const me = record(id);
   if (!me) return;
   const t = now();
-  if (msg.t === 'hit') {
+  if (msg.t === 'hit' && isNpcNo(msg.npc)) { // a hit on an NPC
+    const npc = simNpc(msg.npc);
+    const dmg = msg.dmg;
+    if (!npc || !npc.alive || typeof dmg !== 'number' || !(dmg > 0)) return;
+    npc.health -= Math.min(dmg, CONFIG.dogfightMaxHit);
+    npc.hunt.lastHitBy = id;
+    npc.hunt.lastHitAt = t;
+    if (npc.health <= 0) killNpc(msg.npc, id, 'shot');
+  } else if (msg.t === 'hurt') { // an NPC hit this player
+    const npc = isNpcNo(msg.npc) ? simNpc(msg.npc) : null;
+    const dmg = msg.dmg;
+    if (!npc || typeof dmg !== 'number' || !(dmg > 0) || t < me.deadUntil) return;
+    me.hp -= Math.min(dmg, CONFIG.dogfightMaxHit);
+    if (me.hp <= 0) kill(id, -1, 'shot', msg.npc);
+    else toPlayer(id, { t: 'hp', hp: Math.round(me.hp * 10) / 10 });
+  } else if (msg.t === 'hit') {
     const target = record(msg.to);
     const dmg = msg.dmg;
     if (!target || msg.to === id || !flying(msg.to) || typeof dmg !== 'number' || !(dmg > 0)) return;
@@ -149,6 +197,14 @@ function hostMessage(id, msg) {
     else toPlayer(msg.to, { t: 'hp', hp: Math.round(target.hp * 10) / 10 });
   } else if (msg.t === 'crash') {
     if (t < me.deadUntil) return; // (shot down at the same moment: counts once)
+    const npc = isNpcNo(msg.npc) ? simNpc(msg.npc) : null;
+    const at = posOf(id);
+    // rammed an NPC: both down, nobody gets a kill (if the host saw them close together too)
+    if (npc && npc.alive && (!at || at.distanceTo(npc.pos) < 150)) {
+      kill(id, -1, 'ram');
+      killNpc(msg.npc, -1, 'ram');
+      return;
+    }
     const other = isId(msg.ram) && msg.ram !== id && flying(msg.ram) ? record(msg.ram) : null;
     const a = posOf(id);
     const b = other && posOf(msg.ram);
@@ -159,11 +215,10 @@ function hostMessage(id, msg) {
       return;
     }
     // a crash soon after being hit: the hitter gets the kill
-    const credit = me.lastHitBy >= 0 && t - me.lastHitAt < CONFIG.dogfightCrashCredit * 1000 ? me.lastHitBy : -1;
-    kill(id, credit, 'crash');
+    kill(id, creditOf(me, t), 'crash');
   } else if (msg.t === 'rocket') {
     const to = isId(msg.to) ? msg.to : -1;
-    toAll({ t: 'rocket', from: id, to }, id);
+    toAll({ t: 'rocket', from: id, to, npc: isNpcNo(msg.npc) ? msg.npc : -1 }, id);
   } else if (msg.t === 'pack') {
     const list = host.packs[msg.kind === 'health' ? 'health' : msg.kind === 'boost' ? 'boost' : ''];
     const i = msg.i;
@@ -220,11 +275,13 @@ function guestMessage(msg) {
       state.matchOver = true;
       [784, 659, 523, 784].forEach((f, i) => setTimeout(() => beep(f, 0.25, 'triangle', 0.15), i * 160));
     }
-  } else if (msg.t === 'kill' && isId(msg.to)) {
+  } else if (msg.t === 'kill' && (isId(msg.to) || isNpcNo(msg.npc))) {
     const by = isId(msg.by) ? msg.by : -1;
+    const byNpc = isNpcNo(msg.nby) ? msg.nby : -1;
     const how = HOW.includes(msg.how) ? msg.how : 'shot';
-    const victim = nameOf(msg.to);
-    const text = by >= 0 ? `${nameOf(by)}  ✈  ${victim}` : how === 'ram' ? `${victim} rammed` : `${victim} crashed`;
+    const victim = isId(msg.to) ? nameOf(msg.to) : npcName(msg.npc);
+    const killer = by >= 0 ? nameOf(by) : byNpc >= 0 && how === 'shot' ? npcName(byNpc) : '';
+    const text = killer ? `${killer}  ✈  ${victim}` : how === 'ram' ? `${victim} rammed` : `${victim} crashed`;
     addFeed(text, by === lobby.me || msg.to === lobby.me);
     if (by === lobby.me) {
       fillBoost(); // a kill fills the boost bar
@@ -233,6 +290,7 @@ function guestMessage(msg) {
     }
     if (msg.to === lobby.me) {
       view.killedBy = by;
+      view.killedNpc = byNpc;
       view.killedHow = how;
       if (state.exploding === 0) dogfightHooks.explode();
     }
@@ -248,8 +306,11 @@ function guestMessage(msg) {
     state.health = hp;
   } else if (msg.t === 'rocket' && isId(msg.from) && msg.from !== lobby.me) {
     const shooter = others.get(msg.from);
-    const target = msg.to === lobby.me ? selfTarget : others.get(msg.to) ?? null;
+    const target = isNpcNo(msg.npc) ? npcViews.get(msg.npc) ?? null
+      : msg.to === lobby.me ? selfTarget : others.get(msg.to) ?? null;
     if (shooter) launchRemoteRocket(shooter, target);
+  } else if (msg.t === 'nrocket' && isNpcNo(msg.n) && Number.isInteger(msg.to)) {
+    npcRocket(msg.n, msg.to);
   } else if (msg.t === 'pack' && (msg.kind === 'health' || msg.kind === 'boost') && Number.isInteger(msg.i)) {
     setPack(msg.kind, msg.i, validBack(msg.back));
   } else if (msg.t === 'packs') {
@@ -267,9 +328,11 @@ connectMatch({
 // ============================================================================
 // Own weapons and packs
 // ============================================================================
+// (players and NPCs take the same share of the Singleplayer damage: a kill is a kill)
 function hitPlayer(p, amount, quiet) {
-  if (!p.alive) return;
-  pending.set(p.id, (pending.get(p.id) || 0) + amount * CONFIG.dogfightDamage);
+  if (!p.alive || view.over) return;
+  const list = p.isNpc ? pendingNpc : pending;
+  list.set(p.id, (list.get(p.id) || 0) + amount * CONFIG.dogfightDamage);
   hitMarker.t = 0.12;
   if (!quiet) beep(1500, 0.04, 'triangle', 0.06);
 }
@@ -277,24 +340,34 @@ function hitPlayer(p, amount, quiet) {
 function sendHits() {
   if (now() - lastSend < CONFIG.dogfightHitSend) return;
   lastSend = now();
-  for (const [to, dmg] of pending) toHost({ t: 'hit', to, dmg: Math.round(dmg * 100) / 100 });
+  const round = (dmg) => Math.round(dmg * 100) / 100;
+  for (const [to, dmg] of pending) toHost({ t: 'hit', to, dmg: round(dmg) });
+  for (const [k, dmg] of pendingNpc) toHost({ t: 'hit', npc: k, dmg: round(dmg) });
+  for (const [k, dmg] of pendingHurt) toHost({ t: 'hurt', npc: k, dmg: round(dmg) });
   pending.clear();
+  pendingNpc.clear();
+  pendingHurt.clear();
 }
 
 function rocketFired(target) {
-  toHost({ t: 'rocket', to: target && others.get(target.id) === target ? target.id : -1 });
+  if (target && target.isNpc && npcViews.get(target.id) === target) toHost({ t: 'rocket', to: -1, npc: target.id });
+  else toHost({ t: 'rocket', to: target && others.get(target.id) === target ? target.id : -1 });
 }
 
 function packTaken(kind, i) {
   toHost({ t: 'pack', kind, i });
 }
 
-// own crash (building, ground, border, ramming): tell the host. ram: id of the rammed player
-export function reportCrash(ram = -1) {
+// own crash (building, ground, border, ramming): tell the host. ram: id of the rammed player,
+// npc: number of the rammed NPC
+export function reportCrash(ram = -1, npc = -1) {
   view.killedBy = -1;
-  view.killedHow = ram >= 0 ? 'ram' : 'crash';
+  view.killedNpc = -1;
+  view.killedHow = ram >= 0 || npc >= 0 ? 'ram' : 'crash';
   pending.clear();
-  toHost({ t: 'crash', ram });
+  pendingNpc.clear();
+  pendingHurt.clear();
+  toHost({ t: 'crash', ram, npc });
 }
 
 // ============================================================================
@@ -316,6 +389,7 @@ export function respawnPoint() {
   for (const s of SPAWNS) {
     let d = Infinity;
     for (const p of others.values()) if (p.shown) d = Math.min(d, p.pos.distanceTo(s.pos));
+    for (const v of npcViews.values()) if (v.shown) d = Math.min(d, v.pos.distanceTo(s.pos) * 2); // (NPCs count half as much)
     if (d > bestDist + 1) { best = [s]; bestDist = d; } else if (Math.abs(d - bestDist) <= 1) best.push(s);
   }
   return best[Math.floor(Math.random() * best.length)];
@@ -329,30 +403,38 @@ export function beginDogfight() {
   view.endsAt = 0;
   view.over = false;
   view.killedBy = -1;
+  view.killedNpc = -1;
   feed.length = 0;
   pending.clear();
+  pendingNpc.clear();
+  pendingHurt.clear();
   state.matchOver = false;
   state.health = fullHealth();
   state.hurt = 0;
   state.heal = 0;
-  combat.players = playerList;
-  combat.hitPlayer = hitPlayer;
+  combat.targets = playerList;
+  combat.hit = hitPlayer;
   combat.rocketFired = rocketFired;
   packHook.taken = packTaken;
   shownMessage = '';
   shownFeed = '';
   shownBoard = '';
+  startNpcs();
   if (isHost()) startHostMatch();
 }
 
 export function stopDogfight() {
   clearInterval(host.timer);
   host.players.clear();
-  combat.players = null;
-  combat.hitPlayer = null;
+  combat.targets = null;
+  combat.hit = null;
   combat.rocketFired = null;
   packHook.taken = null;
+  stopNpcs();
+  clearEnemyShots();
   pending.clear();
+  pendingNpc.clear();
+  pendingHurt.clear();
   state.matchOver = false;
   matchTimeEl.style.display = 'none';
   killFeedEl.replaceChildren();
@@ -368,16 +450,25 @@ export function updateDogfight(dt) {
     playerList.push(p);
     showRemoteFire(p, dt);
   }
+  for (const v of npcViews.values()) playerList.push(v);
+  updateMatchNpcs(dt, now());
   sendHits();
   updateHealthPacks(dt);
   state.hurt = Math.max(0, state.hurt - dt * 1.5);
   state.heal = Math.max(0, state.heal - dt * 1.2);
   missileBeepIn -= dt;
-  if (rocketAtMe() && missileBeepIn <= 0) {
+  if (rocketAtMe() && missileBeepIn <= 0) { // (NPC rockets beep in updateMatchNpcs)
     beep(1400, 0.08, 'square', 0.06);
     missileBeepIn = 0.45;
   }
   drawMatchHud();
+}
+
+// view markers (hud.js): the other players and the NPCs are marked like the NPCs in Open World,
+// not shown all the time
+const seeable = (o) => o.shown && !o.exploding;
+export function spotPlanes(dt) {
+  if (state.mode === 'playing') updateSpotting(playerList, dt, seeable);
 }
 
 // ============================================================================
@@ -460,8 +551,10 @@ function drawMatchHud() {
 
   // shot down: who did it, and when you're back
   if (state.exploding > 0 && !view.over) {
-    const big = view.killedBy >= 0 ? 'SHOT DOWN' : view.killedHow === 'ram' ? 'RAMMED' : 'CRASHED';
-    const by = view.killedBy >= 0 ? `by ${nameOf(view.killedBy)}  ·  ` : '';
+    const shot = view.killedBy >= 0 || view.killedNpc >= 0;
+    const big = shot ? 'SHOT DOWN' : view.killedHow === 'ram' ? 'RAMMED' : 'CRASHED';
+    const who = view.killedBy >= 0 ? nameOf(view.killedBy) : view.killedNpc >= 0 ? npcName(view.killedNpc) : '';
+    const by = who ? `by ${who}  ·  ` : '';
     showMessage(big, `${by}back in ${Math.ceil(state.exploding)} s`);
   } else if (shownMessage) {
     shownMessage = '';
