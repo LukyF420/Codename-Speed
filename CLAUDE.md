@@ -234,6 +234,12 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
     tallest towers; faces toward the center within 450 m carry glowing abstract billboards.
   - Sky bridges (~50) join tall neighbours across their street, more toward the center; you can
     fly under them, touching one is a crash.
+  - Twin Towers (`twinTowers` in `CONFIG`): a landmark pair at (950, -950), ~1.3 km northeast of
+    Times Square. Two 56 × 56 m towers, 360 m tall (the tallest in the city), 50 m apart, turned so
+    the gap faces the center, a sky bridge between them at 220 m. Dark glass with glowing vertical
+    light stripes (canvas texture), blinking red roof lights (`blinkTowerLights`). The city is built
+    as usual, then the 140 m plaza around them is cleared (checked last, so the random numbers and
+    the rest of the layout stay the same). Not a copy of a real building.
   - Every obstacle is a box turned around the vertical axis (bridges also have a bottom height);
     all collision / line-of-sight / laser / NPC path checks go through `ObstacleGrid` (core.js).
 - **Survival**: Open World map, the 8 NPC planes hunt you; survive as long as possible.

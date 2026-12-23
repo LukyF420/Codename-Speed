@@ -153,6 +153,12 @@ export const healthPackSpots = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(
 // Boost packs: in a narrow street of a district, evenly spread around the center (found below)
 export const boostPackSpots = [];
 export let cityGrid = null; // lookup grid over `buildings`
+// Twin Towers' red roof lights: blink (blinkTowerLights, every frame from main.js)
+const towerLightMat = new THREE.MeshBasicMaterial({ color: 0xff2020 });
+export function blinkTowerLights(seconds) {
+  const T = CONFIG.twinTowers;
+  towerLightMat.color.setHex(seconds % T.lightBlink < T.lightOn ? 0xff2020 : 0x300606);
+}
 
 {
   const cityRand = mulberry32(CONFIG.seed + 1); // own seed, so the race track stays identical
@@ -407,8 +413,11 @@ export let cityGrid = null; // lookup grid over `buildings`
     boostPackSpots.push(new THREE.Vector3(best.x, CONFIG.healthPackHeight, best.z));
   }
   for (const r of rects) r.removed = !narrowForPacks(r);
+  // the Twin Towers' plaza: buildings there go (after everything above, so the rest stays the same)
+  const TT = CONFIG.twinTowers;
+  for (const r of rects) r.cleared = rectDistance(r, TT.x, TT.z) < TT.plaza;
 
-  for (const r of rects) if (!r.removed) buildings.push(makeObstacle(r.x, r.z, r.hx, r.hz, r.height, r.angle));
+  for (const r of rects) if (!r.removed && !r.cleared) buildings.push(makeObstacle(r.x, r.z, r.hx, r.hz, r.height, r.angle));
 
   // --- sky bridges: between tall neighbours of the same district, across their street ---
   const bridgeRects = [];
@@ -436,6 +445,7 @@ export let cityGrid = null; // lookup grid over `buildings`
           const br = { x, z, hx: di ? halfLen : halfW, hz: di ? halfW : halfLen, angle: d.angle, c: d.c, s: d.s };
           if (boostPackSpots.some((p) => rectDistance(br, p.x, p.z) < clear)) continue;
           const y0 = Math.min(a.height, b.height) * rr([0.4, 0.7]);
+          if (a.cleared || b.cleared) continue; // (checked last: same random numbers as before)
           bridgeRects.push(br);
           const o = makeObstacle(x, z, br.hx, br.hz, y0 + CONFIG.bridgeThickness, d.angle, y0);
           o.bridge = true;
@@ -443,6 +453,22 @@ export let cityGrid = null; // lookup grid over `buildings`
         }
       }
     }
+  }
+  // --- Twin Towers: two towers side by side, the gap facing the center, a sky bridge between ---
+  const toCenter = new THREE.Vector2(-TT.x, -TT.z).normalize();
+  const side = new THREE.Vector2(-toCenter.y, toCenter.x); // along the pair
+  const ttAngle = Math.atan2(-side.y, side.x);             // local u axis = along the pair
+  const twinTowers = [-1, 1].map((k) => {
+    const off = k * (TT.size + TT.gap) / 2;
+    const o = makeObstacle(TT.x + side.x * off, TT.z + side.y * off, TT.size / 2, TT.size / 2, TT.height, ttAngle);
+    o.landmark = true;
+    buildings.push(o);
+    return o;
+  });
+  {
+    const o = makeObstacle(TT.x, TT.z, TT.gap / 2 + 2, TT.bridgeWidth / 2, TT.bridgeY + TT.bridgeThickness, ttAngle, TT.bridgeY);
+    o.bridge = true; // (drawn with the other sky bridges)
+    buildings.push(o);
   }
   cityGrid = new ObstacleGrid(buildings);
 
@@ -454,7 +480,7 @@ export let cityGrid = null; // lookup grid over `buildings`
   const scl = new THREE.Vector3();
   const col = new THREE.Color();
   const boxGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0); // base at y = 0
-  const towers = buildings.filter((o) => !o.bridge);
+  const towers = buildings.filter((o) => !o.bridge && !o.landmark);
   const bridges = buildings.filter((o) => o.bridge);
   const towerMesh = new THREE.InstancedMesh(boxGeo,
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, flatShading: true }), towers.length);
@@ -475,6 +501,48 @@ export let cityGrid = null; // lookup grid over `buildings`
       bridgeMesh.setMatrixAt(i, m);
     });
     openGroup.add(bridgeMesh);
+  }
+
+  // Twin Towers: dark glass with glowing vertical light stripes, red lights on the roofs
+  {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 512;
+    const g = c.getContext('2d');
+    const tr = mulberry32(CONFIG.seed + 20);
+    g.fillStyle = '#16202c';
+    g.fillRect(0, 0, 64, 512);
+    for (let y = 0; y < 512; y += 16) { // floors, some windows lit
+      g.fillStyle = 'rgba(120, 170, 220, 0.10)';
+      g.fillRect(0, y, 64, 1);
+      for (let x = 1; x < 64; x += 8) {
+        if (tr() < 0.18) { g.fillStyle = `rgba(255, 220, 160, ${0.25 + tr() * 0.35})`; g.fillRect(x + 1, y + 4, 4, 8); }
+      }
+    }
+    for (let x = 0; x < 64; x += 8) { // the vertical light stripes
+      g.fillStyle = 'rgba(160, 215, 255, 0.85)';
+      g.fillRect(x, 0, 1, 512);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const sideMat = new THREE.MeshStandardMaterial({
+      map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.4,
+    });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1c2733, roughness: 0.6, flatShading: true });
+    const geo = new THREE.BoxGeometry(TT.size, TT.height, TT.size).translate(0, TT.height / 2, 0);
+    const lightGeo = new THREE.BoxGeometry(2.5, 2.5, 2.5);
+    for (const o of twinTowers) {
+      const mesh = new THREE.Mesh(geo, [sideMat, sideMat, roofMat, roofMat, sideMat, sideMat]); // +x -x +y -y +z -z
+      mesh.position.set(o.x, 0, o.z);
+      mesh.rotation.y = o.angle;
+      openGroup.add(mesh);
+      const h = TT.size / 2 - 3;
+      for (const [u, v] of [[-h, -h], [h, -h], [h, h], [-h, h]]) {
+        const light = new THREE.Mesh(lightGeo, towerLightMat);
+        light.position.set(o.x + u * o.c + v * o.s, TT.height + 1.25, o.z - u * o.s + v * o.c);
+        openGroup.add(light);
+      }
+    }
   }
 
   // --- billboards: glowing abstract neon panels on faces toward the center ---

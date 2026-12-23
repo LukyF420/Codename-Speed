@@ -97,6 +97,20 @@ export const CONFIG = {
   timesSquareTowers: 0.85, // buildings around the square: at least this × the max height
   timesSquareReach: 150,   // m: "around the square"
   billboardRange: 450,     // m from the center: building faces toward it get glowing billboards
+  // Twin Towers: a landmark pair northeast of Times Square, turned so the gap between them faces
+  // the center. The city is built as usual, then the plaza around them is cleared.
+  twinTowers: {
+    x: 950, z: -950,       // m: middle of the pair
+    size: 56,              // m: each tower is size × size
+    height: 360,           // m (other buildings: 340 max; Stingray NPCs fly at 380+)
+    gap: 50,               // m between the two towers (like the narrowest streets)
+    plaza: 140,            // m: no other buildings this close to the middle
+    bridgeY: 220,          // m: bottom of the sky bridge between them
+    bridgeWidth: 14,
+    bridgeThickness: 8,
+    lightBlink: 1.2,       // s: red roof lights blink once per ...
+    lightOn: 0.3,          // ... and stay on this long
+  },
   bridgeChance: 0.3,       // per pair of tall neighbours, at the center (less toward the edge)
   bridgeMinHeight: 60,     // both buildings at least this tall
   bridgeWidth: 9,
@@ -214,7 +228,7 @@ export const CONFIG = {
   edgeArrowRange: 800,     // m: off-screen hunters closer than this get a red arrow at the screen edge
 
   // Multiplayer
-  netVersion: 6,           // raise it whenever the messages between players change
+  netVersion: 7,           // raise it whenever the messages between players change
   netPing: 2,              // s between two "still here" messages
   netTimeout: 12,          // s without any message = connection lost
   netJoinTimeout: 20,      // s to reach the host before giving up

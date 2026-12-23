@@ -119,8 +119,8 @@ in Singleplayer.
   keeps its course), lock-on rockets. Machine guns and laser overheat. Every kill fills your
   boost bar.
 - **The city:** districts with streets at different angles, buildings rising toward a
-  "Times Square" centre with glowing billboards, sky bridges you can fly under, and a
-  deadly glowing world border.
+  "Times Square" centre with glowing billboards, sky bridges you can fly under, twin towers
+  with a 50 m gap to thread, and a deadly glowing world border.
 - **Pickups:** 8 boost packs (blue, in narrow streets) in Open World and Survival;
   4 health packs (green, in the corners) in Survival.
 - **Survival:** hunters dodge buildings, fire guns, homing rockets (faster than your boost,

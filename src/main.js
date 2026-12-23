@@ -8,7 +8,7 @@ import { state, keys, pointer, forward, speedFraction, speedFactor } from './sta
 import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, showControls, hideControls,
   mouseLocked, lockMouse, unlockMouse, escFreesMouse, updateMouse } from './controls.js';
 import { audio, initAudio, updateAudio, beep, playMusic, stopMusic } from './audio.js';
-import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid } from './world.js';
+import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid, blinkTowerLights } from './world.js';
 import { ship, shipModel, SKINS, plane, stepSkin, loadSkin } from './planes.js';
 import { triggerExplosion, stopAllExplosions, updateExplosions, updateSpeedLines, updateEffects } from './effects.js';
 import { npcs, updateNpcs, resetNpcs, hideNpcs, updateNpcSpotting, destroyNpc } from './npcs.js';
@@ -662,6 +662,7 @@ function tick() {
   updateSpeedLines(dt);
   updateExplosions(dt);
   updateEffects(dt);
+  if (state.world === 'open') blinkTowerLights(clock.elapsedTime);
   updateAudio(speedFraction());
   updateHud();
   // Mouse controls with the cursor released: "Click to steer"
