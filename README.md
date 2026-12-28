@@ -54,6 +54,7 @@ Pick the mode in the MODE dropdown (left of plane and speed), then press PLAY or
 | **Race** | Fly through 40 rings along a canyon track against the clock. |
 | **Open World** | Free flight over a 6 × 6 km city. Hunt the NPC planes. |
 | **Survival** | The 8 NPC planes hunt you. They get 10 % faster every minute. Survive as long as you can. |
+| **Elimination Race** | Race 1–7 bots (easy, normal or hard) along a new, randomly generated track. After 20 s the last one is out, then every 10 s. Be the last one left. |
 
 **Speed classes** (like 50cc / 100cc / 150cc): **Subsonic**, **Transonic** (× 1.4) and
 **Supersonic** (× 1.8) make every plane faster in every mode: yours, the other players' and all

@@ -63,6 +63,7 @@ src/survival.js     Survival: hunter AI + obstacle avoidance, hunter weapons, pl
                     health packs + boost packs
 src/weapons.js      machine guns, rockets + lock-on, laser; the other players' shots (only drawn)
 src/players.js      multiplayer: the other players' planes + the Dogfight NPCs as seen (states, smoothing)
+src/elimbots.js     Singleplayer Elimination Race: the bots (follow the track, weave, boost), their planes
 src/hud.js          HUD text, plane dropdown, crosshairs, view markers (NPCs, Dogfight planes), Survival HUD
                     + edge arrows
 src/menu.js         menu screens (name, main, Singleplayer, Multiplayer) + player name
@@ -73,7 +74,7 @@ src/mpnpcs.js       Dogfight NPC planes: the host flies them (Survival hunters, 
                     them; everyone draws their shots and checks hits on the own plane
 src/dogfight.js     multiplayer Dogfight: hits, health, kills, match time, shared packs, respawn,
                     kill feed + ranking
-src/elimination.js  multiplayer Elimination Race: progress, host's elimination clock, standings, HUD,
+src/elimination.js  Elimination Race (multiplayer + Singleplayer against bots): progress, host's elimination clock, standings, HUD,
                     spectating
 src/main.js         entry point: input, game flow, flight physics, camera, main loop
 lib/three.module.js Three.js r170 (do not edit)
@@ -97,8 +98,11 @@ weapons.js, `packHook` in survival.js, `connectGame` / `connectMatch` in lobby.j
 - Main menu: Enter = Singleplayer, M = Multiplayer. Enter presses a screen's `data-default` button.
 - Singleplayer screen: one centered row MODE / PLANE / SPEED dropdowns (MODE + SPEED only there, the
   lobby shows PLANE only), the plane stats, a big PLAY button (`data-default`, so Enter = PLAY), the
-  help lines. MODE: Race / Open World / Survival, saved in localStorage `speed.mode`; the Survival
-  entry shows the best time of the chosen speed class ("Survival · best 1:17"). No O / S keys.
+  help lines. MODE: Race / Open World / Survival / Elimination Race, saved in localStorage `speed.mode`;
+  the Survival entry shows the best time of the chosen speed class ("Survival · best 1:17"). No O / S
+  keys. Elimination Race shows BOTS (1–7, default 3) + level (easy / normal / hard) dropdowns after
+  SPEED (`#botwrap`, localStorage `speed.elimBots`, `speed.elimLevel`). The PLANE dropdown is capped at 260 px
+  (its long unlock texts show in full in the open list), so the whole row fits from ~1280 px wide.
 - Background (every menu screen): the Open World city, the camera flies a slow circle just inside
   the world border (`menuOrbit*` in `CONFIG`: 2750 m out, 260 m up, 4 min per lap), always looking
   at the center; the normal fog stays, so the center fades into it. The chosen plane spins in front
@@ -189,8 +193,7 @@ elimination.js + trackgen.js; values: Elimination Race block + `track` in `CONFI
   never below `minClear` above any hill inside the corridor. Built in 400 m chunks from the last
   racer to 2.5 km ahead of the leader, removed behind (terrain strip ±400 m with field colors, poles
   every 40 m: cyan left / pink right, trees). The ground plane follows the camera (40 m tiles,
-  green tint, 0.5 m lower). Planned: more sections (overground canyon, city, caves), boost gates;
-  the generator may later feed Singleplayer too.
+  green tint, 0.5 m lower). Planned: more sections (overground canyon, city, caves), boost gates.
 - Corridor: |u| > 60 m or > 120 m above the center line = off track: back on the center line at
   the same place, 70 % speed, short protection, "OFF TRACK" (also shown within 15 m of the edge).
   Ground / trees = crash: explode, back on the track where you crashed after 1 s.
@@ -208,6 +211,17 @@ elimination.js + trackgen.js; values: Elimination Race block + `track` in `CONFI
 - HUD: place "P 3 / 6", "NEXT OUT IN n" (red in the last 5 s), "LAST PLACE" for the last player in
   the last 5 s, place / OUT before the names in the list, standings while Tab is held (GAP to the
   leader, STATUS) and at the end.
+- Singleplayer (MODE "Elimination Race"): the same race against 1–7 bots, only in this browser
+  (no PeerJS). elimination.js runs as its own host (`solo`): messages go straight to the functions,
+  the clock is the game's clock (stops with the tab), standings every frame. You start in the middle
+  of the line (`SOLO_SLOTS` in elimbots.js), a new seed every race. Esc leaves at once; after the
+  result: back to the Singleplayer menu. Unlocks nothing.
+- Bots (elimbots.js, values `elimBot*` in `CONFIG`): no physics, they move along the track at their
+  plane's cruise / boost (× speed class × level speed), weave inside the corridor (±38 m sideways,
+  10–45 m above the center line), never crash or leave it. Boost like a player (same energy bar,
+  drain, refill, lockout): start at `boostAt`, stop at `boostStop`. Levels: easy 90 % speed + rare
+  boosts, normal 100 %, hard 105 % + boosts whenever the bar allows. Planes in turn (Arrow, Twin,
+  Stingray, Halo), random names from `CONFIG.npcNames` (none twice), name tags like players.
 
 Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONFIG`):
 - Optional, set by the host in the lobby: 0-8 (default 0), easy / normal / hard; Dogfight only,

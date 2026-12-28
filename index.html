@@ -179,16 +179,20 @@
       display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px;
       font-size: 16px; font-weight: 700; letter-spacing: 3px;
     }
-    #speedpick { margin-left: 18px; }
+    #speedpick, #botpick { margin-left: 18px; }
+    #botwrap { display: flex; align-items: center; gap: 14px; }
     #modewrap { margin-right: 18px; }
     #modewrap, #speedpick { display: flex; align-items: center; gap: 14px; }
-    #modepick, #skin, #speedclasspick {
+    #modepick, #skin, #speedclasspick, #botcount, #botlevel {
       pointer-events: auto; cursor: pointer; min-width: 200px; padding: 6px 14px;
       font: 600 20px "Segoe UI", system-ui, sans-serif; color: #fff;
       background: rgba(10, 16, 40, 0.75); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px;
     }
-    #modepick option, #skin option, #speedclasspick option { background: #0b1026; }
+    #modepick option, #skin option, #speedclasspick option, #botcount option, #botlevel option { background: #0b1026; }
+    #botcount { min-width: 70px; }
+    #botlevel { min-width: 130px; }
     #modepick { min-width: 230px; }
+    #skin { max-width: 260px; } /* (the long unlock texts still show in full in the open list) */
     #playbox { position: absolute; left: 0; right: 0; top: 77%; }
     #menu #playbtn { min-width: 260px; letter-spacing: 6px; }
     #menu #playbtn:hover, #menu #playbtn:focus-visible { background: rgba(255, 210, 0, 0.16); }
@@ -325,6 +329,8 @@
           <label for="skin">PLANE</label>
           <select id="skin"></select>
           <span id="speedpick" data-screen="single"><label for="speedclasspick">SPEED</label> <select id="speedclasspick"></select></span>
+          <span id="botpick" data-screen="single"><span id="botwrap"><label for="botcount">BOTS</label>
+            <select id="botcount" title="Number of bots"></select> <select id="botlevel" title="Bot level"></select></span></span>
         </div>
         <div id="skinstats"></div>
       </div>

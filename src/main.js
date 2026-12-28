@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { renderer, scene, camera, clamp, damp, raceGroup, openGroup } from './core.js';
 import { messageEl, menuEl, skinSelect, classSelect, controlsSelect, controlsHelpEl, mouseHintEl, modeSelect,
-  playButton } from './dom.js';
+  playButton, botCountSelect, botLevelSelect, botPickEl } from './dom.js';
 import { state, keys, pointer, forward, speedFraction, speedFactor } from './state.js';
 import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, showControls, hideControls,
   mouseLocked, lockMouse, unlockMouse, escFreesMouse, updateMouse, followTurn } from './controls.js';
@@ -19,6 +19,7 @@ import { unlock, allBasesUnlocked, unlockedCount, setMultiplayer, inMultiplayer 
 import { showScreen, menuKey, onScreen } from './menu.js';
 import { lobby, updateLobby, connectGame, leaveFlight, mySlot } from './lobby.js';
 import { others, npcViews, updatePlayers, resetPlayers, playerSpawn, countJump } from './players.js';
+import { SOLO_SLOTS } from './elimbots.js';
 import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoostPacks, updateBoostPacks,
   showHealthPacks, fullHealth, setBoostPackCount } from './survival.js';
 import { dogfightHooks, beginDogfight, stopDogfight, updateDogfight, spotPlanes, reportCrash, respawnPoint } from './dogfight.js';
@@ -47,7 +48,7 @@ window.addEventListener('keydown', (e) => {
   }
   // focused speed / mode / controls dropdowns only change with the mouse (keys stay game keys;
   // Enter = PLAY is handled by menuKey)
-  if ([skinSelect, classSelect, modeSelect, controlsSelect].includes(e.target) &&
+  if ([skinSelect, classSelect, modeSelect, controlsSelect, botCountSelect, botLevelSelect].includes(e.target) &&
     (e.key.length === 1 || e.code.startsWith('Arrow'))) e.preventDefault();
   if (e.code === 'Space') e.preventDefault();
   if (e.code === 'Tab' && state.mode !== 'ready') e.preventDefault(); // Dogfight: hold for the ranking
@@ -118,7 +119,7 @@ function setWorld(world) {
     state.checkpoint.pos.copy(track.getPointAt(0));
     state.checkpoint.dir.copy(track.getTangentAt(0)).normalize();
   } else if (world === 'elim') {
-    const start = startPlace(mySlot());
+    const start = startPlace(state.multi ? mySlot() : SOLO_SLOTS[0]); // (Singleplayer: in the middle)
     state.checkpoint.pos.copy(start.pos);
     state.checkpoint.dir.copy(start.dir);
   } else {
@@ -158,22 +159,46 @@ classSelect.addEventListener('change', () => setSpeedClass(Number(classSelect.va
 // ============================================================================
 // Singleplayer mode (dropdown, localStorage 'speed.mode') + PLAY (Enter presses it: data-default)
 // ============================================================================
-const MODES = [['race', 'Race'], ['open', 'Open World'], ['survival', 'Survival']];
+const MODES = [['race', 'Race'], ['open', 'Open World'], ['survival', 'Survival'], ['elim', 'Elimination Race']];
 for (const [id, name] of MODES) modeSelect.add(new Option(name, id));
+// Elimination Race: number of bots + their level (localStorage 'speed.elimBots', 'speed.elimLevel'),
+// only shown when that mode is chosen
+for (const n of CONFIG.elimBotCounts) botCountSelect.add(new Option(String(n), n));
+for (const level of Object.keys(CONFIG.elimBotLevels)) botLevelSelect.add(new Option(level, level));
+botCountSelect.value = CONFIG.elimBotDefault;
+botLevelSelect.value = 'normal';
 try {
   const saved = localStorage.getItem('speed.mode');
   if (MODES.some(([id]) => id === saved)) modeSelect.value = saved;
+  const bots = Number(localStorage.getItem('speed.elimBots'));
+  if (CONFIG.elimBotCounts.includes(bots)) botCountSelect.value = bots;
+  const level = localStorage.getItem('speed.elimLevel');
+  if (level in CONFIG.elimBotLevels) botLevelSelect.value = level;
 } catch { /* storage blocked */ }
+const showBotPick = () => { botPickEl.style.display = modeSelect.value === 'elim' ? '' : 'none'; };
+showBotPick();
 modeSelect.addEventListener('change', () => {
   try { localStorage.setItem('speed.mode', modeSelect.value); } catch { /* storage blocked */ }
+  showBotPick();
   modeSelect.blur(); // keys go back to the game
 });
+for (const [select, key] of [[botCountSelect, 'speed.elimBots'], [botLevelSelect, 'speed.elimLevel']]) {
+  select.addEventListener('change', () => {
+    try { localStorage.setItem(key, select.value); } catch { /* storage blocked */ }
+    select.blur();
+  });
+}
 playButton.addEventListener('click', () => {
   if (state.mode !== 'ready' || state.menu !== 'single') return;
   // a click / key press counts as a user gesture, so audio may start here
   initAudio();
   if (audio && audio.ctx.state === 'suspended') audio.ctx.resume();
   const mode = modeSelect.value;
+  if (mode === 'elim') { // a new track every race
+    buildTrack(1 + Math.floor(Math.random() * (2 ** 31 - 2)));
+    startGame('elim');
+    return;
+  }
   startGame(mode === 'race' ? 'race' : 'open', mode === 'survival');
 });
 
@@ -221,7 +246,7 @@ function startGame(world, survival = false, multi = false) {
   state.multi = multi;
   state.speedClass = multi ? lobby.speed : singleClass;
   state.dogfight = multi && lobby.match.dogfight;
-  state.elim = multi && lobby.match.elim;
+  state.elim = multi ? lobby.match.elim : world === 'elim'; // (Singleplayer: against bots)
   menuEl.style.display = 'none';
   skinSelect.blur(); // W/S/arrows must not change the dropdowns during flight
   classSelect.blur();
@@ -242,7 +267,10 @@ function startGame(world, survival = false, multi = false) {
     state.invulnerable = CONFIG.dogfightProtect;
     beginDogfight();
   }
-  if (state.elim) beginElimination();
+  if (state.elim) {
+    beginElimination(multi ? null
+      : { bots: Number(botCountSelect.value), level: botLevelSelect.value, end: restart }); // (end: back to the menu)
+  }
   state.mode = 'countdown';
   state.countdown = CONFIG.countdown;
   run.crashes = 0;
@@ -689,11 +717,11 @@ function tick() {
   } else if (state.multi) {
     updatePlayers(dt, clock.oldTime); // (oldTime: when this frame started, in ms)
     if (state.dogfight) updateDogfight(dt);
-    if (state.elim) updateElimination();
   } else if (state.world === 'open') {
     updateNpcs(dt);
   }
-  if (!state.multi || state.dogfight) updateWeapons(dt); // no weapons while just flying together
+  if (state.elim) updateElimination(dt); // (Singleplayer too: the bots)
+  if ((!state.multi || state.dogfight) && !state.elim) updateWeapons(dt); // no weapons in a race / flying together
   updateCamera(dt);
   if (state.world === 'open' && !state.multi && (state.mode === 'playing' || state.mode === 'finished')) updateNpcSpotting(dt);
   if (state.dogfight) spotPlanes(dt); // view markers for the other players + NPCs

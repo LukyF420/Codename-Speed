@@ -12,6 +12,7 @@ import { npcs } from './npcs.js';
 import { weapon, aimPoint, rocketAtMe, selfTarget } from './weapons.js';
 import { isUnlocked, requirement } from './rewards.js';
 import { others, npcViews } from './players.js';
+import { bots } from './elimbots.js';
 import { scheme, mouseLocked } from './controls.js';
 import { enemyRockets, missileIncoming, healthPacks, boostPacks, fullHealth } from './survival.js';
 
@@ -75,7 +76,7 @@ export function updateHud() {
   const inGame = state.mode !== 'ready';
   killsEl.style.display = inGame && state.world === 'open' && !state.multi ? 'block' : 'none';
   killsValEl.textContent = state.kills;
-  weaponEl.style.display = inGame && (!state.multi || state.dogfight) ? 'block' : 'none';
+  weaponEl.style.display = inGame && (!state.multi || state.dogfight) && !state.elim ? 'block' : 'none';
   const p = plane();
   let status = '';
   if (p.weapon === 'rocket') {
@@ -179,12 +180,12 @@ function drawMatchMarkers() {
   for (const r of enemyRockets) if (r.active && r.target === selfTarget) edgeArrow(r.pos, '#ffaa33');
 }
 
-// Fly together: name + distance over every other player's plane, also behind buildings; arrow
-// when off screen
+// Fly together + Elimination Race: name + distance over every other player's plane (Singleplayer
+// race: the bots), also behind buildings; arrow when off screen
 function drawPlayerTags() {
   xctx.shadowColor = '#000';
   xctx.shadowBlur = 4;
-  for (const p of others.values()) {
+  for (const p of [...others.values(), ...bots.values()]) {
     if (!p.shown || p.exploding) continue;
     const s = toScreen(p.pos, screenB);
     if (!s.ok || s.x < 0 || s.x > xhair.width || s.y < 0 || s.y > xhair.height) {
@@ -315,7 +316,7 @@ export function drawCrosshair(dt) {
   }
 
   if (state.dogfight) drawMatchMarkers();
-  else if (state.multi) return drawPlayerTags(); // just flying together: no weapons, no crosshair
+  else if (state.multi || state.elim) return drawPlayerTags(); // no weapons: no crosshair
 
   // aim assist zone (guns + laser): faint corner brackets around the normal crosshair position
   if (plane().weapon !== 'rocket') {

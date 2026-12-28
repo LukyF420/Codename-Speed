@@ -279,6 +279,20 @@ export const CONFIG = {
   elimStateRate: 4,        // standings sent by the host per second
   elimLastWarn: 5,         // s before an elimination the last player sees "LAST PLACE"
   elimOffWarn: 15,         // m from the corridor edge: "OFF TRACK" warning
+  // Singleplayer: bots (elimbots.js). They follow the track (never crash), weaving inside the corridor.
+  elimBotCounts: [1, 2, 3, 4, 5, 6, 7],
+  elimBotDefault: 3,
+  elimBotWeaveTime: 4,     // s: about this often a bot picks a new place in the corridor
+  elimBotWeaveWide: 38,    // m: sideways from the center line (the corridor is ±60)
+  elimBotHeight: [10, 45], // m above the center line (above the trees; ceiling: +120)
+  elimBotWeaveSpeed: 9,    // m/s: at most this fast sideways / up / down
+  // speed: × their plane's cruise + boost speed (and the speed class). Boost: starts at a bar of
+  // boostAt (after waiting boostWait s at it), stops at boostStop
+  elimBotLevels: {
+    easy: { speed: 0.9, boostAt: 1, boostStop: 0.5, boostWait: 6 },
+    normal: { speed: 1, boostAt: 1, boostStop: 0.25, boostWait: 0 },
+    hard: { speed: 1.05, boostAt: 0.5, boostStop: 0.05, boostWait: 0 },
+  },
   // the generated track (trackgen.js): a center line that never turns back (heading within
   // ±75° of north), built in chunks ahead of the leader and removed behind the last racer
   track: {
