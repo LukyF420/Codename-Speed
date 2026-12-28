@@ -79,6 +79,7 @@
       color: #fff; background: rgba(10, 16, 40, 0.85); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 4px;
     }
     #controlspick option { background: #0b1026; }
+    #invertrow { grid-column: 1 / -1; }
     /* controls picture: hover tooltip (menu) + shown at the start of a flight */
     #controlstip { display: none; position: fixed; z-index: 10; pointer-events: none; }
     #controlsshow {
@@ -280,6 +281,7 @@
       <div id="soundpanel">
         <h3>SETTINGS</h3>
         <label for="controlspick">Controls</label><select id="controlspick"></select>
+        <label id="invertrow"><input type="checkbox" id="invertpick"> Invert up / down</label>
         <h3>SOUND</h3>
         <label><input type="checkbox" data-sound="wind"> Wind</label><input type="range" min="0" max="150" step="5" data-vol="wind" aria-label="Wind volume">
         <label><input type="checkbox" data-sound="guns"> Guns</label><input type="range" min="0" max="150" step="5" data-vol="guns" aria-label="Guns volume">

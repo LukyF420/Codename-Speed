@@ -64,13 +64,17 @@ flight starts.
 
 | Controls | Steer | Boost | Fire | Air brake |
 |----------|-------|-------|------|-----------|
-| WASD (default) | W A S D (W = nose down, flight-sim style) | Shift | left click | right click |
-| Arrow-Keys | arrow keys (Up = nose down) | Space | C | Ctrl |
-| Mouse | cursor away from the middle of the screen (above = nose up) | Shift | left click | right click |
+| WASD (default) | W A S D | Shift | left click | right click |
+| Arrow-Keys | arrow keys | Space | C | Ctrl |
+| Mouse | point the cursor where you want to fly | Shift | left click | right click |
 
-With Mouse controls the cursor stays inside the window during a flight. The first Esc frees it
+**Invert up / down** (Settings, on by default) works for all controls: on = W / Up / cursor above
+the middle pulls the nose down, like a flight stick; off = it lifts the nose.
+
+With Mouse controls the plane turns toward the cursor, and the cursor moves back to the middle as
+the plane gets there. The cursor stays inside the window during a flight. The first Esc frees it
 (the plane flies straight, click to steer again), the second Esc goes back to the menu. When the
-mouse stops moving, the steering slowly returns to straight flight.
+mouse stops moving, the cursor slowly glides back to the middle (straight flight).
 
 | Action | Keys |
 |--------|------|

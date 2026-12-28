@@ -35,10 +35,11 @@ export const CONFIG = {
   steerResponse: 6,        // how quickly steering reaches the target rate
   autoLevel: 1.5,          // how fast the ship rolls upright when W/S are released
   bankAmount: 0.55,        // visual roll per unit of yaw rate
-  // Mouse steering (controls "Mouse"): the cursor's distance from the middle of the screen, in half
-  // screen heights, sets the turn rate; above the middle = nose up
-  mouseDeadZone: 0.05,     // no steering this close to the middle
-  mouseFullAt: 0.6,        // full turn rate from here on
+  // Mouse steering (controls "Mouse"): the cursor marks a direction, the plane turns toward it
+  // (turn rate = gain × angle to the cursor, up to the max rates) and the cursor moves toward the
+  // middle by what the plane turned: the plane flies where the cursor points
+  mouseAimGain: 3,         // 1/s: turn rate per radian between the nose and the cursor
+  mouseDeadZone: 1.5,      // degrees: no steering this close to the middle (lets the plane level itself)
   mouseReturnDelay: 0.2,   // s without mouse movement, then the cursor glides back to the middle
   mouseReturnTime: 1,      // s until it is (practically) back in the middle = straight flight
   controlsShowTime: 5,     // s the controls picture is shown when a flight starts

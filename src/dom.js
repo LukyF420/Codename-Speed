@@ -16,6 +16,7 @@ export const warningEl = $('warning');
 export const menuEl = $('menu');
 export const menuScreens = document.querySelectorAll('#menu [data-screen]');
 export const controlsSelect = $('controlspick');  // menu: control scheme
+export const invertBox = $('invertpick');         // menu: invert up / down (all schemes)
 export const controlsTipEl = $('controlstip');     // menu: controls picture at the cursor (hover)
 export const controlsShowEl = $('controlsshow');   // flight start: controls picture for a few seconds
 export const controlsHelpEl = $('controlshelp');

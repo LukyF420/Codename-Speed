@@ -390,12 +390,16 @@ SETTINGS panel (bottom left, every menu screen), saved in localStorage `speed.co
 |--------|-------|-------|------|-------|
 | WASD (default) | W A S D | Shift | left click | right click |
 | Arrow-Keys | arrow keys | Space | C | Ctrl |
-| Mouse | cursor offset from the screen middle | Shift | left click | right click |
+| Mouse | point the cursor where you want to fly | Shift | left click | right click |
 
-- W / Arrow Up = nose down, S / Arrow Down = nose up (inverted, flight-sim style — intentional).
-- Mouse steering: a virtual stick. The cursor's offset from the screen middle (in half screen heights)
-  sets the turn rate: nothing inside `mouseDeadZone`, full rate from `mouseFullAt`; cursor above the
-  middle = nose up. Auto-level while the pitch is in the dead zone.
+- "Invert up / down" checkbox under the CONTROLS dropdown (controls.js, localStorage `speed.invert`,
+  **on by default**), for every scheme: on = up (W / Arrow Up / cursor above the middle) = nose down,
+  flight-stick style; off = nose up.
+- Mouse steering: "fly where the cursor points". The cursor's angle from the middle of the view
+  (from the camera's current FOV) sets the turn rate: `mouseAimGain` × angle, up to the max rates,
+  nothing inside `mouseDeadZone` (1.5°, so auto-level works). After each turn `followTurn` moves the
+  cursor toward the middle by the angle the plane turned (never past it), so it reaches the middle
+  when the nose points there.
 - Mouse controls use pointer lock in flight, so the cursor can't leave the window: locked when a
   mode starts by key press (or a left click in flight, which then doesn't fire). The browser hides
   the locked cursor and only reports movement: controls.js keeps its own position (clamped to the

@@ -2,8 +2,8 @@
 // saved in localStorage 'speed.controls'. Only the keys of the chosen scheme work in flight.
 // Also: the keyboard + mouse picture (hover tooltip in the menu, 5 s at the start of a flight).
 import { CONFIG } from './config.js';
-import { clamp } from './core.js';
-import { controlsSelect, controlsTipEl, controlsShowEl } from './dom.js';
+import { clamp, camera } from './core.js';
+import { controlsSelect, controlsTipEl, controlsShowEl, invertBox } from './dom.js';
 import { keys, pointer } from './state.js';
 
 // steer / boost / fire / brake: the keys (codes) or mouse buttons (mouse0 = left, mouse2 = right);
@@ -49,32 +49,64 @@ export const brakeHeld = () => held(scheme().brake);
 export const fireHeld = () => held(scheme().fire);
 export const usesCtrl = () => scheme().brake.includes?.('ControlLeft') === true;
 
-// mouse steering: how far the cursor is from the middle of the screen, in half screen heights
-function mouseStick(out) {
-  const half = window.innerHeight / 2;
-  out.x = (pointer.x - window.innerWidth / 2) / half;  // right +
-  out.y = (pointer.y - half) / half;                   // down +
-  return out;
+// "Invert up / down" (menu SETTINGS, every scheme, saved in 'speed.invert', on by default):
+// on = up (W, Arrow Up, cursor above the middle) = nose down, like a flight stick; off = nose up
+let invert = true;
+try { const v = localStorage.getItem('speed.invert'); if (v !== null) invert = v === '1'; } catch { /* storage blocked */ }
+invertBox.checked = invert;
+invertBox.addEventListener('change', () => {
+  invert = invertBox.checked;
+  try { localStorage.setItem('speed.invert', invert ? '1' : '0'); } catch { /* storage blocked */ }
+  invertBox.blur(); // keys go back to the game
+});
+const upSign = () => (invert ? -1 : 1); // "up" input -> pitch (+ = nose up)
+
+// Mouse steering: the cursor marks a direction; the plane turns toward it (faster the farther
+// away it is) and the cursor moves toward the middle by what the plane turned (followTurn), so
+// the plane flies where the cursor points. Angles of the cursor from the middle of the view:
+const focal = () => (window.innerHeight / 2) / Math.tan((camera.fov * Math.PI) / 360); // px per tan(angle)
+const aim = { right: 0, up: 0 }; // rad
+function cursorAngles() {
+  const f = focal();
+  aim.right = Math.atan((pointer.x - window.innerWidth / 2) / f);
+  aim.up = Math.atan((window.innerHeight / 2 - pointer.y) / f);
+  return aim;
 }
-// 0 inside the dead zone, then growing to 1 (full turn rate) at mouseFullAt
-const shape = (v) => Math.sign(v) *
-  clamp((Math.abs(v) - CONFIG.mouseDeadZone) / (CONFIG.mouseFullAt - CONFIG.mouseDeadZone), 0, 1);
-const stick = { x: 0, y: 0 };
-// steering: yaw + = left, pitch + = nose up (same signs as the keys: A = left, S = nose up)
+const deadZone = (a) => {
+  const d = (CONFIG.mouseDeadZone * Math.PI) / 180;
+  return Math.abs(a) < d ? 0 : a - Math.sign(a) * d;
+};
+// steering: yaw + = left, pitch + = nose up; -1..1 (main.js multiplies by the turn rates)
 export function steerInput(out) {
   const s = scheme();
   if (s.steer === 'mouse' && !mouseLocked()) {
     out.yaw = 0; // cursor released: fly straight until clicked in again
     out.pitch = 0;
   } else if (s.steer === 'mouse') {
-    mouseStick(stick);
-    out.yaw = -shape(stick.x);
-    out.pitch = -shape(stick.y); // cursor above the middle = nose up
+    cursorAngles();
+    out.yaw = clamp((-CONFIG.mouseAimGain * deadZone(aim.right)) / CONFIG.maxYawRate, -1, 1);
+    out.pitch = upSign() * clamp((CONFIG.mouseAimGain * deadZone(aim.up)) / CONFIG.maxPitchRate, -1, 1);
   } else {
+    const up = (keys.has(s.up) ? 1 : 0) - (keys.has(s.down) ? 1 : 0);
     out.yaw = (keys.has(s.left) ? 1 : 0) - (keys.has(s.right) ? 1 : 0);
-    out.pitch = (keys.has(s.down) ? 1 : 0) - (keys.has(s.up) ? 1 : 0);
+    out.pitch = upSign() * up;
   }
   return out;
+}
+// every frame in flight after the plane turned (rad/s, yaw + = left, pitch + = nose up): the cursor's
+// direction gets that much closer to the middle (never past it)
+const toward = (a, step) => { // angle a moved by the turn; stops at the middle instead of passing it
+  const next = a - step;
+  return Math.sign(next) !== Math.sign(a) ? 0 : next;
+};
+export function followTurn(yawRate, pitchRate, dt) {
+  if (scheme().steer !== 'mouse' || !mouseLocked()) return;
+  cursorAngles();
+  const right = toward(aim.right, -yawRate * dt);           // turning right = toward a cursor on the right
+  const up = toward(aim.up, upSign() * pitchRate * dt);     // inverted: nose down = toward a cursor above
+  const f = focal();
+  pointer.x = window.innerWidth / 2 + f * Math.tan(right);
+  pointer.y = window.innerHeight / 2 - f * Math.tan(up);
 }
 // Mouse controls in flight: the cursor is locked (pointer lock) so it can't leave the window.
 // The browser hides it and only reports movement: the game keeps its own cursor position, clamped

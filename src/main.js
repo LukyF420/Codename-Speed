@@ -6,7 +6,7 @@ import { messageEl, menuEl, skinSelect, classSelect, controlsSelect, controlsHel
   playButton } from './dom.js';
 import { state, keys, pointer, forward, speedFraction, speedFactor } from './state.js';
 import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, showControls, hideControls,
-  mouseLocked, lockMouse, unlockMouse, escFreesMouse, updateMouse } from './controls.js';
+  mouseLocked, lockMouse, unlockMouse, escFreesMouse, updateMouse, followTurn } from './controls.js';
 import { audio, initAudio, updateAudio, beep, playMusic, stopMusic } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid, blinkTowerLights } from './world.js';
 import { ship, shipModel, SKINS, plane, stepSkin, loadSkin } from './planes.js';
@@ -369,6 +369,7 @@ function updateFlight(dt) {
   // free rotation around the ship's own axes (no pitch limit -> loops)
   ship.rotateY(state.yawRate * dt);
   ship.rotateX(state.pitchRate * dt);
+  followTurn(state.yawRate, state.pitchRate, dt); // (Mouse controls: the cursor follows the turn)
   if (pitchIn === 0) autoLevel(dt); // never fights a loop in progress
   ship.quaternion.normalize();
 
