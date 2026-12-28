@@ -53,6 +53,8 @@ src/controls.js     control schemes (WASD / Arrow-Keys / Mouse): reading steer /
 src/audio.js        wind noise, beeps, laser hum, flight music; sound channels (wind / guns / effects /
                     music) + settings
 src/world.js        ground, race track (pillars + rings), open world city + border
+src/trackgen.js     Elimination Race track: endless seeded center line, chunks (terrain, poles, trees),
+                    progress lookup (locate), corridor / ground / tree hits
 src/rewards.js      progression: unlocked planes + their conditions' texts (saved in localStorage)
 src/planes.js       player ship + plane skins incl. gold versions (SKINS, setSkin, stepSkin)
 src/effects.js      speed lines, explosions, per-frame visual effects
@@ -71,6 +73,8 @@ src/mpnpcs.js       Dogfight NPC planes: the host flies them (Survival hunters, 
                     them; everyone draws their shots and checks hits on the own plane
 src/dogfight.js     multiplayer Dogfight: hits, health, kills, match time, shared packs, respawn,
                     kill feed + ranking
+src/elimination.js  multiplayer Elimination Race: progress, host's elimination clock, standings, HUD,
+                    spectating
 src/main.js         entry point: input, game flow, flight physics, camera, main loop
 lib/three.module.js Three.js r170 (do not edit)
 lib/peerjs.min.js   PeerJS 1.5.5 (do not edit)
@@ -136,7 +140,7 @@ Lobby (built):
 
 Flying together (built, `state.multi`):
 - The host picks the match in the lobby (`lobby.match`): Dogfight 3 / 5 / 10 min / no limit
-  (default 5) or "Fly together" (no weapons). It can't change while a flight runs.
+  (default 5), "Elimination Race" or "Fly together" (both no weapons). It can't change while a flight runs.
 - The host starts it for everyone (`lobby.flight`); guests can join later. Each player has a `slot`
   (0-7): color and place in the start formation. Esc: a guest goes back to the lobby, the host has to
   press it twice (ends it for all).
@@ -173,6 +177,37 @@ Dogfight (built, `state.dogfight`, dogfight.js; values: Dogfight block in `CONFI
   while Tab is held. The other players are NOT shown all the time: like NPCs in Open World they get
   a view marker (square in their color + name + distance for 3 s when they come into view, see
   `updateSpotting` in npcs.js). "Fly together" keeps the always-visible name tags.
+
+Elimination Race (step 1 built: mode + countryside track; `state.elim`, world `elim`,
+elimination.js + trackgen.js; values: Elimination Race block + `track` in `CONFIG`):
+- Lobby match option "Elimination Race (no weapons)" (`lobby.match.elim`). Needs ≥ 2 players; no
+  joining a running race (start button off, `fly` refused). At every start the host picks a new
+  `lobby.match.seed`; everyone builds the same track from it (`buildTrack`).
+- Track (trackgen.js): center line sampled every 10 m; heading = 3 sine waves (sum ≤ 75°, tightest
+  turn ~500 m), so it never turns back and z keeps falling (that makes `locate` easy: binary search
+  on z, then walk to the nearest sample). Height follows the hills (averaged) with clearance waves,
+  never below `minClear` above any hill inside the corridor. Built in 400 m chunks from the last
+  racer to 2.5 km ahead of the leader, removed behind (terrain strip ±400 m with field colors, poles
+  every 40 m: cyan left / pink right, trees). The ground plane follows the camera (40 m tiles,
+  green tint, 0.5 m lower). Planned: more sections (overground canyon, city, caves), boost gates;
+  the generator may later feed Singleplayer too.
+- Corridor: |u| > 60 m or > 120 m above the center line = off track: back on the center line at
+  the same place, 70 % speed, short protection, "OFF TRACK" (also shown within 15 m of the edge).
+  Ground / trees = crash: explode, back on the track where you crashed after 1 s.
+- Start: all side by side on the start line (14 m apart by slot). No weapons, players fly through
+  each other, name tags like "Fly together". The other players' planes live in the scene (not the
+  city's group).
+- Each player measures its own progress (m along the track) and sends `eprog` 10×/s; the host keeps
+  everyone's, starts the clock at its own GO (fallback: 2 s after the countdown should have ended),
+  eliminates the one furthest behind after `elimFirst` (20) s and then every `elimEvery` (10) s,
+  and sends the standings (`estate`, 4×/s and at every change). Leaving / disconnecting = out. One
+  left = winner; host Esc twice = the one furthest ahead wins. Standings shown `elimResultTime` (8) s,
+  then everyone is back in the lobby.
+- Out: the own plane disappears (also for the others: `hiddenPlayers` in players.js), "ELIMINATED ·
+  nth place · watching <leader>", the camera follows the leader.
+- HUD: place "P 3 / 6", "NEXT OUT IN n" (red in the last 5 s), "LAST PLACE" for the last player in
+  the last 5 s, place / OUT before the names in the list, standings while Tab is held (GAP to the
+  leader, STATUS) and at the end.
 
 Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONFIG`):
 - Optional, set by the host in the lobby: 0-8 (default 0), easy / normal / hard; Dogfight only,
@@ -396,7 +431,8 @@ SETTINGS panel (bottom left, every menu screen), saved in localStorage `speed.co
   **on by default**), for every scheme: on = up (W / Arrow Up / cursor above the middle) = nose down,
   flight-stick style; off = nose up.
 - Mouse steering: "fly where the cursor points". The cursor's angle from the middle of the view
-  (from the camera's current FOV) sets the turn rate: `mouseAimGain` × angle, up to the max rates,
+  (from the camera's current FOV) sets the turn rate: `mouseAimGain` (6) × angle, up to the max rates
+  (reached at ~15°), eased in quicker than with keys (`mouseSteerResponse` 14 instead of 6),
   nothing inside `mouseDeadZone` (1.5°, so auto-level works). After each turn `followTurn` moves the
   cursor toward the middle by the angle the plane turned (never past it), so it reaches the middle
   when the nose points there.

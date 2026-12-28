@@ -6,8 +6,10 @@ import { renderer, scene, mulberry32, clamp, raceGroup, openGroup, makeObstacle,
 const rand = mulberry32(CONFIG.seed); // seeded: the track is the same every run
 
 // ============================================================================
-// Ground — grid texture so the ground visibly rushes by
+// Ground — grid texture so the ground visibly rushes by (40 m tiles; the Elimination Race moves it
+// along with the camera, see trackgen.js)
 // ============================================================================
+export let groundMesh = null;
 {
   const size = 256;
   const c = document.createElement('canvas');
@@ -31,12 +33,12 @@ const rand = mulberry32(CONFIG.seed); // seeded: the track is the same every run
   tex.repeat.set(600, 600);
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
-  const ground = new THREE.Mesh(
+  groundMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(24000, 24000),
     new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })
   );
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
+  groundMesh.rotation.x = -Math.PI / 2;
+  scene.add(groundMesh);
 }
 
 // ============================================================================

@@ -3,7 +3,7 @@
 // the states, so lost or late messages don't cause jumps. lobby.js does the sending.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { openGroup, clamp, damp } from './core.js';
+import { scene, clamp, damp } from './core.js';
 import { state } from './state.js';
 import { openSpawn } from './world.js';
 import { SKINS, ship, shipModel } from './planes.js';
@@ -85,11 +85,13 @@ function unpack(d) {
 // The other players
 // ============================================================================
 export const others = new Map(); // id -> player (see makePlayer)
+// Elimination Race: players who are out disappear (elimination.js fills it)
+export const hiddenPlayers = new Set();
 
 function makePlayer(id) {
   const root = new THREE.Group();
   root.visible = false;
-  openGroup.add(root);
+  scene.add(root); // (not in the city's group: the Elimination Race flies on its own track)
   return {
     id, name: '', color: '', skin: null, plane: null, flying: false,
     alive: false,    // can be hit: shown, not exploding, not protected (Dogfight targets, see weapons.js)
@@ -141,7 +143,7 @@ export function setOthers(list) {
     removeModel(p);
     dropRemoteFire(p);
     p.engineMat.dispose();
-    openGroup.remove(p.root);
+    scene.remove(p.root);
     others.delete(id);
   }
   for (const x of list) {
@@ -206,7 +208,7 @@ export function updatePlayers(dt, now) {
 function updatePlane(p, dt, now) {
   { // (one plane)
     const away = performance.now() - p.lastSeen > CONFIG.netAwayTime * 1000;
-    p.shown = p.flying && !away && p.states.length > 0;
+    p.shown = p.flying && !away && p.states.length > 0 && !hiddenPlayers.has(p.id);
     if (!p.shown) {
       p.root.visible = false;
       p.alive = false;
@@ -260,6 +262,7 @@ function updatePlane(p, dt, now) {
 
 // flight over (or a new one starts): forget all positions
 export function resetPlayers() {
+  hiddenPlayers.clear();
   for (const p of others.values()) clearStates(p);
   for (const v of npcViews.values()) clearStates(v);
 }
@@ -282,7 +285,7 @@ export function setNpcViews(skins, names = []) {
     clearStates(v);
     removeModel(v);
     v.engineMat.dispose();
-    openGroup.remove(v.root);
+    scene.remove(v.root);
   }
   npcViews.clear();
   skins.forEach((skin, k) => {

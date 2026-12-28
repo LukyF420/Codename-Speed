@@ -9,6 +9,7 @@ import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, s
   mouseLocked, lockMouse, unlockMouse, escFreesMouse, updateMouse, followTurn } from './controls.js';
 import { audio, initAudio, updateAudio, beep, playMusic, stopMusic } from './audio.js';
 import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid, blinkTowerLights } from './world.js';
+import { buildTrack, showTrack, startPlace, trackHits, frameAt, followGround } from './trackgen.js';
 import { ship, shipModel, SKINS, plane, stepSkin, loadSkin } from './planes.js';
 import { triggerExplosion, stopAllExplosions, updateExplosions, updateSpeedLines, updateEffects } from './effects.js';
 import { npcs, updateNpcs, resetNpcs, hideNpcs, updateNpcSpotting, destroyNpc } from './npcs.js';
@@ -21,6 +22,7 @@ import { others, npcViews, updatePlayers, resetPlayers, playerSpawn, countJump }
 import { resetHunters, updateHunters, clearHunterShots, survivalLevel, resetBoostPacks, updateBoostPacks,
   showHealthPacks, fullHealth, setBoostPackCount } from './survival.js';
 import { dogfightHooks, beginDogfight, stopDogfight, updateDogfight, spotPlanes, reportCrash, respawnPoint } from './dogfight.js';
+import { beginElimination, stopElimination, updateElimination, spectateTarget, myTrack, markOffTrack } from './elimination.js';
 
 // ============================================================================
 // Input
@@ -111,9 +113,14 @@ function setWorld(world) {
   state.world = world;
   raceGroup.visible = world === 'race';
   openGroup.visible = world === 'open';
+  showTrack(world === 'elim'); // Elimination Race: the generated track (trackgen.js)
   if (world === 'race') {
     state.checkpoint.pos.copy(track.getPointAt(0));
     state.checkpoint.dir.copy(track.getTangentAt(0)).normalize();
+  } else if (world === 'elim') {
+    const start = startPlace(mySlot());
+    state.checkpoint.pos.copy(start.pos);
+    state.checkpoint.dir.copy(start.dir);
   } else {
     const spawn = state.multi ? playerSpawn(mySlot()) : openSpawn;
     state.checkpoint.pos.copy(spawn.pos);
@@ -186,6 +193,8 @@ function restart() {
   state.survival = false;
   if (state.dogfight) stopDogfight();
   state.dogfight = false;
+  if (state.elim) stopElimination();
+  state.elim = false;
   state.multi = false;
   resetPlayers();
   stopAllExplosions();
@@ -212,6 +221,7 @@ function startGame(world, survival = false, multi = false) {
   state.multi = multi;
   state.speedClass = multi ? lobby.speed : singleClass;
   state.dogfight = multi && lobby.match.dogfight;
+  state.elim = multi && lobby.match.elim;
   menuEl.style.display = 'none';
   skinSelect.blur(); // W/S/arrows must not change the dropdowns during flight
   classSelect.blur();
@@ -232,6 +242,7 @@ function startGame(world, survival = false, multi = false) {
     state.invulnerable = CONFIG.dogfightProtect;
     beginDogfight();
   }
+  if (state.elim) beginElimination();
   state.mode = 'countdown';
   state.countdown = CONFIG.countdown;
   run.crashes = 0;
@@ -249,7 +260,8 @@ connectGame({
   start() {
     initAudio();
     if (audio && audio.ctx.state === 'suspended') audio.ctx.resume();
-    startGame('open', false, true);
+    if (lobby.match.elim) buildTrack(lobby.match.seed); // (everyone builds the same track)
+    startGame(lobby.match.elim ? 'elim' : 'open', false, true);
   },
   stop: restart, // back to the lobby screen
 });
@@ -313,6 +325,11 @@ function respawn() {
     state.checkpoint.dir.copy(spot.dir);
     state.health = fullHealth();
   }
+  if (state.elim) { // back on the track where you crashed
+    const at = frameAt(myTrack().s);
+    state.checkpoint.pos.copy(at.pos);
+    state.checkpoint.dir.copy(at.dir);
+  }
   placeShip(state.checkpoint.pos, state.checkpoint.dir);
   state.speed = plane().cruise * speedFactor() * 0.4;
   state.invulnerable = state.dogfight ? CONFIG.dogfightProtect : CONFIG.crashInvulnerable;
@@ -362,7 +379,7 @@ function updateFlight(dt) {
   const yawIn = steer.yaw;
   const pitchIn = steer.pitch;
 
-  const k = damp(CONFIG.steerResponse, dt);
+  const k = damp(scheme().steer === 'mouse' ? CONFIG.mouseSteerResponse : CONFIG.steerResponse, dt);
   state.yawRate += (yawIn * CONFIG.maxYawRate - state.yawRate) * k;
   state.pitchRate += (pitchIn * CONFIG.maxPitchRate - state.pitchRate) * k;
 
@@ -411,6 +428,12 @@ function updateFlight(dt) {
 
   // --- collisions ---
   state.invulnerable = Math.max(0, state.invulnerable - dt);
+  if (state.world === 'elim') { // Elimination Race: corridor, ground, trees (trackgen.js)
+    const hit = trackHits(prevPos, ship.position, myTrack().hint, state.invulnerable === 0);
+    if (hit === 'off') backOnTrack();
+    else if (hit === 'crash') crash();
+    return;
+  }
   if (state.invulnerable === 0) {
     const p = ship.position;
     let hit = p.y < 1;
@@ -473,6 +496,18 @@ function updateFlight(dt) {
       if (state.nextRing >= rings.length) finish();
     }
   }
+}
+
+// Elimination Race: left the corridor -> back on the center line, a bit slower, short protection
+function backOnTrack() {
+  const at = frameAt(myTrack().s);
+  placeShip(at.pos, at.dir);
+  state.speed *= 0.7;
+  state.invulnerable = CONFIG.crashInvulnerable;
+  state.flash = 0.35;
+  beep(220, 0.25, 'square', 0.12);
+  markOffTrack();
+  snapCamera();
 }
 
 // ============================================================================
@@ -541,11 +576,12 @@ const camBase = new THREE.Vector3();
 const lookTarget = new THREE.Vector3();
 
 
-function desiredCamPos(out) {
+// target: the plane the camera follows (the own ship; Elimination Race when out: the leader)
+function desiredCamPos(out, target = ship) {
   const f = speedFraction();
   const dist = CONFIG.camDistance + (CONFIG.camDistanceAtSpeed - CONFIG.camDistance) * f;
   // behind and slightly above the ship, in the ship's local space
-  out.set(0, CONFIG.camHeight, dist).applyQuaternion(ship.quaternion).add(ship.position);
+  out.set(0, CONFIG.camHeight, dist).applyQuaternion(target.quaternion).add(target.position);
   return out;
 }
 
@@ -581,8 +617,9 @@ function updateCamera(dt) {
   }
 
   const f = speedFraction();
+  const target = (state.elim && spectateTarget()) || ship;
 
-  desiredCamPos(tmpV);
+  desiredCamPos(tmpV, target);
   camBase.lerp(tmpV, damp(CONFIG.camFollow, dt));
 
   // shake grows with speed, boost and impacts
@@ -595,9 +632,9 @@ function updateCamera(dt) {
     camBase.z + (Math.random() - 0.5) * amp
   );
 
-  lookTarget.set(0, 1, -20).applyQuaternion(ship.quaternion).add(ship.position);
+  lookTarget.set(0, 1, -20).applyQuaternion(target.quaternion).add(target.position);
   // camera "up" = ship's up, so the view rolls with the ship through a loop instead of flipping
-  camera.up.set(0, 1, 0).applyQuaternion(ship.quaternion);
+  camera.up.set(0, 1, 0).applyQuaternion(target.quaternion);
   camera.lookAt(lookTarget);
 
   // FOV widens with speed (+ extra kick while boosting)
@@ -652,6 +689,7 @@ function tick() {
   } else if (state.multi) {
     updatePlayers(dt, clock.oldTime); // (oldTime: when this frame started, in ms)
     if (state.dogfight) updateDogfight(dt);
+    if (state.elim) updateElimination();
   } else if (state.world === 'open') {
     updateNpcs(dt);
   }
@@ -664,6 +702,7 @@ function tick() {
   updateExplosions(dt);
   updateEffects(dt);
   if (state.world === 'open') blinkTowerLights(clock.elapsedTime);
+  if (state.world === 'elim') followGround(camera.position);
   updateAudio(speedFraction());
   updateHud();
   // Mouse controls with the cursor released: "Click to steer"

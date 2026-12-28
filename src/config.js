@@ -38,7 +38,8 @@ export const CONFIG = {
   // Mouse steering (controls "Mouse"): the cursor marks a direction, the plane turns toward it
   // (turn rate = gain × angle to the cursor, up to the max rates) and the cursor moves toward the
   // middle by what the plane turned: the plane flies where the cursor points
-  mouseAimGain: 3,         // 1/s: turn rate per radian between the nose and the cursor
+  mouseAimGain: 6,         // 1/s: turn rate per radian between the nose and the cursor (full rate at ~15°)
+  mouseSteerResponse: 14,  // like steerResponse, but quicker: the mouse should feel direct
   mouseDeadZone: 1.5,      // degrees: no steering this close to the middle (lets the plane level itself)
   mouseReturnDelay: 0.2,   // s without mouse movement, then the cursor glides back to the middle
   mouseReturnTime: 1,      // s until it is (practically) back in the middle = straight flight
@@ -229,7 +230,7 @@ export const CONFIG = {
   edgeArrowRange: 800,     // m: off-screen hunters closer than this get a red arrow at the screen edge
 
   // Multiplayer
-  netVersion: 7,           // raise it whenever the messages between players change
+  netVersion: 8,           // raise it whenever the messages between players change
   netPing: 2,              // s between two "still here" messages
   netTimeout: 12,          // s without any message = connection lost
   netJoinTimeout: 20,      // s to reach the host before giving up
@@ -267,6 +268,34 @@ export const CONFIG = {
     easy: { speed: 0.85, turn: 0.8, damage: 0.5, spread: 2, rocketEvery: 1.5 },
     normal: { speed: 0.99, turn: 1, damage: 1, spread: 1, rocketEvery: 1 },
     hard: { speed: 1.1, turn: 1.2, damage: 1, spread: 1, rocketEvery: 1 },
+  },
+
+  // Elimination Race (multiplayer, no weapons): race along an endless generated track; after
+  // elimFirst s the last player is out every elimEvery s, the last one left wins
+  elimFirst: 20,           // s of racing (from GO) before the first player is out
+  elimEvery: 10,           // s between two eliminations
+  elimResultTime: 8,       // s the final standings are shown before everyone is back in the lobby
+  elimProgressRate: 10,    // own progress sent to the host per second
+  elimStateRate: 4,        // standings sent by the host per second
+  elimLastWarn: 5,         // s before an elimination the last player sees "LAST PLACE"
+  elimOffWarn: 15,         // m from the corridor edge: "OFF TRACK" warning
+  // the generated track (trackgen.js): a center line that never turns back (heading within
+  // ±75° of north), built in chunks ahead of the leader and removed behind the last racer
+  track: {
+    step: 10,              // m between two center line samples
+    chunk: 400,            // m of track per chunk (terrain, poles, trees)
+    ahead: 2500,           // m built ahead of the leader (fog ends at 1500 m)
+    behind: 400,           // m kept behind the last racer
+    halfWidth: 60,         // m: the corridor (glowing poles at both edges); farther out = off track
+    ceiling: 120,          // m above the center line: higher = off track
+    terrainHalf: 400,      // m of terrain on each side (hills fade out toward its edge)
+    hillHeight: 70,        // m: the highest hills
+    clearance: [45, 20, 10], // m above the hills: middle + two waves, never less than minClear
+    minClear: 20,          // m: the center line stays this far above every hill inside the corridor
+    poleGap: 40,           // m between two corridor poles
+    treesPerChunk: 60,
+    startS: 150,           // m along the track: the start line
+    gridGap: 14,           // m between two start places (all side by side)
   },
 
   // Misc

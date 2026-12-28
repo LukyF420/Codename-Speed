@@ -3,7 +3,7 @@
 // the host; the host keeps everyone's health and the score and tells the others.
 import { CONFIG } from './config.js';
 import { V } from './core.js';
-import { messageEl, matchTimeEl, killFeedEl, scoreboardEl, scoreHeadEl, scoreRowsEl, scoreNoteEl } from './dom.js';
+import { messageEl, matchTimeEl, killFeedEl, scoreboardEl, scoreHeadEl, scoreRowsEl, scoreNoteEl, scoreColEls } from './dom.js';
 import { state, keys, hitMarker, fillBoost } from './state.js';
 import { beep } from './audio.js';
 import { openSpawn } from './world.js';
@@ -564,6 +564,8 @@ function drawMatchHud() {
     const key = JSON.stringify([head, note, rows, lobby.me]);
     if (key !== shownBoard) {
       shownBoard = key;
+      scoreColEls[0].textContent = 'KILLS'; // (the Elimination Race uses the same table)
+      scoreColEls[1].textContent = 'DEATHS';
       scoreHeadEl.textContent = head;
       scoreNoteEl.textContent = note;
       scoreRowsEl.replaceChildren(...rows.map((r, i) => {

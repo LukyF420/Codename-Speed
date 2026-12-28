@@ -7,10 +7,10 @@ import { clamp } from './core.js';
 // Game state
 // ============================================================================
 export const state = {
-  mode: 'ready', // ready | countdown | playing | finished | over (Survival: you died)
+  mode: 'ready', // ready | countdown | playing | finished | over (Survival: you died; Elimination Race: you're out)
   menu: 'main',  // menu screen while mode is 'ready': name | main | single | multi | join | lobby (see menu.js)
   home: 'main',  // screen after entering a name: main, or join (opened with an invite link)
-  world: 'race', // race | open
+  world: 'race', // race | open | elim (Elimination Race track, trackgen.js)
   countdown: 0,
   time: 0,
   speed: 0,
@@ -37,6 +37,7 @@ export const state = {
   hurt: 0,         // red screen-edge flash, 0..1
   multi: false,    // true while flying together (world = 'open', see lobby.js)
   dogfight: false, // multi with weapons: Dogfight (see dogfight.js)
+  elim: false,     // multi: Elimination Race (see elimination.js)
   matchOver: false,// Dogfight: time is up, the ranking is shown (no more firing)
   firing: false,   // own guns / laser fire right now (sent to the others)
   level: 1,        // hunters' speed level (one per minute)

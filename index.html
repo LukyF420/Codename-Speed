@@ -200,6 +200,15 @@
     #matchtime { position: absolute; left: 0; right: 0; top: 20px; text-align: center; font-size: 28px; font-weight: 800; letter-spacing: 2px; }
     #matchtime.low { color: #ff5a6e; }
     #killfeed { position: absolute; right: 32px; top: 24px; text-align: right; font-size: 16px; font-weight: 700; line-height: 1.6; white-space: pre; }
+    #elimhud { display: none; position: absolute; left: 0; right: 0; top: 18px; text-align: center; pointer-events: none; }
+    #elimpos { font-size: 34px; font-weight: 800; letter-spacing: 3px; }
+    #elimpos small { font-size: 18px; opacity: 0.75; letter-spacing: 1px; }
+    #elimnext { margin-top: 2px; font-size: 20px; font-weight: 800; letter-spacing: 3px; }
+    #elimnext.low { color: #ff5a6e; }
+    #elimlast, #elimwarn { display: none; margin-top: 10px; font-size: 26px; font-weight: 800; letter-spacing: 5px; color: #ff3355;
+      text-shadow: 0 0 12px rgba(255, 50, 80, 0.8); animation: elimblink 0.5s steps(2) infinite; }
+    #elimwarn { color: #ffaa33; text-shadow: 0 0 12px rgba(255, 170, 50, 0.8); }
+    @keyframes elimblink { 50% { opacity: 0.35; } }
     #killfeed .me { background: rgba(255, 210, 0, 0.18); padding: 0 6px; border-radius: 4px; }
     #scoreboard {
       display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 380px;
@@ -251,9 +260,15 @@
     <div id="notice">Press Esc again to end the flight for everyone</div>
     <div id="matchtime"></div>
     <div id="killfeed"></div>
+    <div id="elimhud">
+      <div id="elimpos"></div>
+      <div id="elimnext"></div>
+      <div id="elimlast">LAST PLACE</div>
+      <div id="elimwarn">OFF TRACK</div>
+    </div>
     <div id="scoreboard">
       <h2 id="scorehead">RANKING</h2>
-      <table><thead><tr><th></th><th>PILOT</th><th>KILLS</th><th>DEATHS</th></tr></thead><tbody id="scorerows"></tbody></table>
+      <table><thead><tr><th></th><th>PILOT</th><th id="scorecol1">KILLS</th><th id="scorecol2">DEATHS</th></tr></thead><tbody id="scorerows"></tbody></table>
       <small id="scorenote">Hold Tab for the ranking</small>
     </div>
     <div id="stats">

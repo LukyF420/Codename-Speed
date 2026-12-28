@@ -6,7 +6,7 @@ import { state } from './state.js';
 import { SKINS, plane } from './planes.js';
 import { cleanName, playerName, showScreen, onScreen } from './menu.js';
 import { startHost, startGuest, sendToHost, sendToGuest, sendFastToHost, sendFastToGuest, acceptGuest, dismissGuest, leave } from './net.js';
-import { PLAYER_COLORS, others, setOthers, receiveState, stampState, isState, packSelf, isNpcBatch, receiveNpcBatch }
+import { PLAYER_COLORS, others, hiddenPlayers, setOthers, receiveState, stampState, isState, packSelf, isNpcBatch, receiveNpcBatch }
   from './players.js';
 import { netStatusEls, createBtn, joinBtn, leaveBtn, copyBtn, inviteBox, inviteInput, inviteNoteEl,
   playerListEl, playerCountEl, npcCountSelect, npcLevelSelect, npcNoteEl, matchSelect, speedSelect, startNoteEl,
@@ -30,7 +30,8 @@ export const lobby = {
   players: [],                   // { id, name, skin, slot, flying }, host first. slot 0-7: color + start place
   flight: false,                 // a flight is running (single players may still sit in the lobby)
   npcs: { count: 0, level: 'normal', names: [] }, // names: indices into CONFIG.npcNames (per flight)
-  match: { dogfight: true, minutes: CONFIG.dogfightDefault }, // dogfight false = fly together. minutes 0 = no limit
+  // dogfight false + elim false = fly together. minutes 0 = no limit. elim: Elimination Race (seed: its track)
+  match: { dogfight: true, elim: false, minutes: CONFIG.dogfightDefault, seed: 1 },
   speed: 0,                      // speed class for everyone (index in CONFIG.speedClasses)
 };
 let sentSkin = null; // plane the others know about
@@ -39,11 +40,13 @@ let sentSkin = null; // plane the others know about
 let game = { start() {}, stop() {} };
 export const connectGame = (functions) => { game = functions; };
 
-// the Dogfight (dogfight.js) gets the messages the lobby doesn't know, and is told when a player
-// joins the running flight; hostEnd() = the host pressed Esc twice: true if it takes care of the end
-// kills(id): a player's kills for the list in flight (null = no Dogfight)
-let match = { hostMessage() {}, guestMessage() {}, joined() {}, hostEnd: () => false, kills: () => null };
-export const connectMatch = (functions) => { match = functions; };
+// the match (dogfight.js, elimination.js) gets the messages the lobby doesn't know, and is told when a
+// player joins the running flight; hostEnd() = the host pressed Esc twice: true if it takes care of the end
+// kills(id): what the list in flight shows before a name (Dogfight: kills; null = nothing)
+const noMatch = { hostMessage() {}, guestMessage() {}, joined() {}, hostEnd: () => false, kills: () => null };
+const matches = { dogfight: noMatch, elim: noMatch };
+export const connectMatch = (functions, kind = 'dogfight') => { matches[kind] = functions; };
+const activeMatch = () => matches[lobby.match.elim ? 'elim' : 'dogfight'];
 export const mySlot = () => lobby.players.find((p) => p.id === lobby.me)?.slot ?? 0;
 
 // ============================================================================
@@ -80,8 +83,9 @@ for (const level of CONFIG.lobbyNpcLevels) npcLevelSelect.add(new Option(level, 
 for (const minutes of CONFIG.dogfightLengths) {
   matchSelect.add(new Option(minutes ? `Dogfight · ${minutes} min` : 'Dogfight · no limit', minutes));
 }
+matchSelect.add(new Option('Elimination Race (no weapons)', 'elim'));
 matchSelect.add(new Option('Fly together (no weapons)', 'fly'));
-const matchValue = (m) => (m.dogfight ? String(m.minutes) : 'fly');
+const matchValue = (m) => (m.elim ? 'elim' : m.dogfight ? String(m.minutes) : 'fly');
 CONFIG.speedClasses.forEach((c, i) => speedSelect.add(new Option(`${c.name} (× ${c.factor})`, i)));
 
 function render() {
@@ -112,11 +116,17 @@ function render() {
   matchSelect.value = matchValue(lobby.match);
   speedSelect.disabled = !host || lobby.flight;
   speedSelect.value = lobby.speed;
-  startBtn.textContent = lobby.flight ? 'Join flight (Enter)' : 'Start (Enter)';
-  startBtn.disabled = !host && !lobby.flight;
-  const what = lobby.match.dogfight ? 'Dogfight' : 'Flight';
-  startNoteEl.textContent = lobby.flight ? `A ${what.toLowerCase()} is running.`
-    : host ? (lobby.match.dogfight ? 'Most kills wins. In flight: hold Tab for the ranking.' : 'Fly together over the city, no weapons.')
+  // Elimination Race: at least 2 players, and nobody joins a race that runs
+  const elim = lobby.match.elim;
+  const tooFew = elim && lobby.players.length < 2;
+  startBtn.textContent = lobby.flight ? (elim ? 'Race running' : 'Join flight (Enter)') : 'Start (Enter)';
+  startBtn.disabled = host ? !lobby.flight && tooFew : !lobby.flight || elim; // (guests: join a running flight)
+  const what = elim ? 'Race' : lobby.match.dogfight ? 'Dogfight' : 'Flight';
+  startNoteEl.textContent = lobby.flight
+    ? (elim ? 'A race is running. Wait for the next one.' : `A ${what.toLowerCase()} is running.`)
+    : host ? (tooFew ? 'The Elimination Race needs at least 2 players.'
+      : elim ? `Last place is out every ${CONFIG.elimEvery} s after the first ${CONFIG.elimFirst} s. No weapons.`
+        : lobby.match.dogfight ? 'Most kills wins. In flight: hold Tab for the ranking.' : 'Fly together over the city, no weapons.')
       : `The host starts the ${what.toLowerCase()}.`;
   setOthers(lobby.players.filter((p) => p.id !== lobby.me));
 }
@@ -166,8 +176,10 @@ function pickNpcNames() {
 const validSpeed = (n) => (Number.isInteger(n) && n >= 0 && n < CONFIG.speedClasses.length ? n : 0);
 const validSlot = (n) => (Number.isInteger(n) && n >= 0 && n < CONFIG.lobbyMaxPlayers ? n : 0);
 const validMatch = (m) => ({
-  dogfight: m?.dogfight !== false,
+  elim: m?.elim === true,
+  dogfight: m?.elim !== true && m?.dogfight !== false,
   minutes: CONFIG.dogfightLengths.includes(m?.minutes) ? m.minutes : CONFIG.dogfightDefault,
+  seed: Number.isInteger(m?.seed) && m.seed > 0 && m.seed < 2 ** 31 ? m.seed : 1,
 });
 
 // host -> everyone
@@ -199,11 +211,11 @@ function hostMessage(id, msg) {
     player.skin = validSkin(msg.skin);
     broadcast();
   } else if (msg.t === 'fly' && player) { // joins the running flight / back to the lobby
-    player.flying = lobby.flight && msg.on === true;
+    player.flying = lobby.flight && msg.on === true && !lobby.match.elim; // (no joining a running race)
     broadcast();
-    if (player.flying) match.joined(id);
+    if (player.flying) activeMatch().joined(id);
   } else if (player) {
-    match.hostMessage(id, msg);
+    activeMatch().hostMessage(id, msg);
   }
 }
 
@@ -236,7 +248,7 @@ function guestMessage(msg) {
     if (!before && lobby.flight) game.start();
     if (before && !lobby.flight && state.multi) game.stop();
   } else if (lobby.role) {
-    match.guestMessage(msg);
+    activeMatch().guestMessage(msg);
   }
 }
 
@@ -245,12 +257,14 @@ function guestMessage(msg) {
 // ============================================================================
 startBtn.addEventListener('click', () => {
   if (lobby.role === 'host' && !lobby.flight) {
+    if (lobby.match.elim && lobby.players.length < 2) return;
     lobby.flight = true;
     for (const p of lobby.players) p.flying = true;
     pickNpcNames();
+    lobby.match.seed = 1 + Math.floor(Math.random() * (2 ** 31 - 2)); // Elimination Race: a new track
     broadcast();
     game.start();
-  } else if (lobby.role === 'guest' && lobby.flight) {
+  } else if (lobby.role === 'guest' && lobby.flight && !lobby.match.elim) {
     sendToHost({ t: 'fly', on: true });
     game.start();
   }
@@ -270,7 +284,7 @@ export function leaveFlight() {
     return;
   }
   endPressed = -Infinity;
-  if (!match.hostEnd()) endFlight();
+  if (!activeMatch().hostEnd()) endFlight();
 }
 
 // host: the flight is over for everyone, all back to the lobby
@@ -287,8 +301,8 @@ let shownList = '';
 function drawFlightList(now) {
   noticeEl.style.display = state.multi && now - endPressed < CONFIG.hostEndConfirm * 1000 ? 'block' : 'none';
   const rows = !state.multi ? [] : lobby.players.map((p) => ({
-    name: p.name, color: PLAYER_COLORS[p.slot], kills: match.kills(p.id),
-    note: p.id === lobby.me ? 'you' : !p.flying ? 'in the lobby' : others.get(p.id)?.shown ? '' : 'away',
+    name: p.name, color: PLAYER_COLORS[p.slot], kills: activeMatch().kills(p.id),
+    note: p.id === lobby.me ? 'you' : !p.flying ? 'in the lobby' : others.get(p.id)?.shown || hiddenPlayers.has(p.id) ? '' : 'away',
   }));
   const key = JSON.stringify(rows);
   if (key === shownList) return;
@@ -388,8 +402,9 @@ for (const select of [npcCountSelect, npcLevelSelect, matchSelect, speedSelect])
     if (lobby.role !== 'host') return;
     if (!lobby.flight) {
       lobby.npcs = validNpcs({ count: Number(npcCountSelect.value), level: npcLevelSelect.value });
-      const fly = matchSelect.value === 'fly';
-      lobby.match = validMatch({ dogfight: !fly, minutes: fly ? lobby.match.minutes : Number(matchSelect.value) });
+      const kind = matchSelect.value; // minutes | 'fly' | 'elim'
+      const minutes = kind === 'fly' || kind === 'elim' ? lobby.match.minutes : Number(kind);
+      lobby.match = validMatch({ dogfight: kind !== 'fly', elim: kind === 'elim', minutes });
       lobby.speed = validSpeed(Number(speedSelect.value));
     }
     broadcast();
