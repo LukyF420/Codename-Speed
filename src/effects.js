@@ -147,8 +147,8 @@ export function updateSpeedLines(dt) {
 
 export function updateEffects(dt) {
   // engine glow pulses and grows with boost
-  // (and shrinks + dims while the air brake is on)
-  const s = state.boosting ? 1.6 + Math.random() * 0.4
+  // (and shrinks + dims while the air brake is on; gone while the engine is stalled)
+  const s = state.stalled ? 0.001 : state.boosting ? 1.6 + Math.random() * 0.4
     : state.braking ? 0.55 + Math.random() * 0.1
     : 0.9 + Math.random() * 0.15;
   for (const eng of shipEngines) eng.scale.setScalar(s);
@@ -158,12 +158,16 @@ export function updateEffects(dt) {
   shipModel.visible = state.exploding === 0 &&
     (state.invulnerable === 0 || Math.floor(state.invulnerable * 12) % 2 === 0);
 
-  // world border glows brighter the closer you get
+  // world border glows brighter the closer you get (the ceiling: in every mode)
+  // (fades out while the camera is right at it: one grid line would cover the screen)
+  const near = (d, range) => 1 - clamp(d / range, 0, 1); // 0 far .. 1 touching
+  const camFade = (d) => clamp(Math.abs(d) / CONFIG.borderCamFade, 0.1, 1);
   if (state.world === 'open') {
-    const near = (d, range) => 1 - clamp(d / range, 0, 1); // 0 far .. 1 touching
-    borderWallMat.opacity = 0.35 + 0.65 * near(wallDistance(ship.position), CONFIG.borderGlowDistance);
-    borderCeilMat.opacity = 0.08 + 0.9 * near(ceilingDistance(ship.position), CONFIG.borderWarnDistance);
+    borderWallMat.opacity = (0.35 + 0.65 * near(wallDistance(ship.position), CONFIG.borderGlowDistance)) *
+      camFade(wallDistance(camera.position));
   }
+  borderCeilMat.opacity = (0.08 + 0.9 * near(Math.abs(ceilingDistance(ship.position)), CONFIG.borderWarnDistance)) *
+    camFade(ceilingDistance(camera.position));
 
   // ring highlight: next ring bright, the rest dim
   rings.forEach((r, i) => {

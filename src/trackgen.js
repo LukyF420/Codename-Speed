@@ -263,7 +263,7 @@ export function startPlace(slot) {
   return { pos: f.pos.clone().addScaledVector(f.right, (slot - 3.5) * T.gridGap), dir: f.dir.clone() };
 }
 
-// What a plane flying from `prev` to `p` hits this frame: 'off' (left the corridor), 'crash'
+// What a plane flying from `prev` to `p` hits this frame: 'off' (left the corridor at the side), 'crash'
 // (ground / tree, only if `solid`) or null. Checked every CONFIG.crashStep m along the way.
 const step = new THREE.Vector3();
 export function trackHits(prev, p, hint, solid) {
@@ -272,7 +272,7 @@ export function trackHits(prev, p, hint, solid) {
     step.lerpVectors(prev, p, k / n);
     const at = locate(step, hint);
     hint = at.i;
-    if (Math.abs(at.u) > T.halfWidth || step.y > at.centerY + T.ceiling || at.s <= 0) return 'off';
+    if (Math.abs(at.u) > T.halfWidth || at.s <= 0) return 'off'; // (above: the ceiling, main.js)
     if (!solid) continue;
     if (step.y < groundAt(step.x, step.z, at.u) + 1.5) return 'crash';
     const c = Math.floor(at.s / T.chunk);

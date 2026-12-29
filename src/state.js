@@ -26,6 +26,8 @@ export const state = {
   checkpoint: { pos: new THREE.Vector3(), dir: new THREE.Vector3() },
   invulnerable: 0,
   exploding: 0,  // > 0 while the ship is blown up, counts down to the respawn
+  stalled: false, // above the ceiling: engine off, no steering, the plane glides back down (main.js)
+  outside: 0,    // s outside the world border walls (city modes): CONFIG.borderGrace s, then it explodes
   kills: 0,      // NPC planes destroyed (open world)
   shake: 0,
   flash: 0,

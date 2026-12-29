@@ -120,6 +120,18 @@ export const CONFIG = {
   spawnHeight: 120,
   borderWarnDistance: 50,  // "WORLD BORDER" text + ceiling glow start this close (walls and ceiling)
   borderGlowDistance: 200, // walls start glowing brighter this far away (visual heads-up at speed)
+  borderCamFade: 25,       // m: walls + ceiling fade out while the camera is this close (no screen-filling grid line)
+  borderGrace: 3,          // s outside the walls before the plane explodes ("RETURN TO THE MAP")
+  // Ceiling (worldCeiling, every mode): above it the engine stalls: no thrust, no steering, the nose
+  // drops toward a stallDive° dive (stallTurnRate rad/s), gravity takes speed while climbing and gives
+  // it back diving, drag pulls it toward stallGlide × cruise. Restart stallRecover m below the ceiling.
+  stallRecover: 30,
+  stallDive: 35,
+  stallTurnRate: 1.2,
+  stallGravity: 25,        // m/s² along the flight path
+  stallDrag: 0.6,
+  stallGlide: 0.7,
+  stallMinSpeed: 25,       // m/s
 
   // Explosion
   explosionTime: 1.0,      // seconds until respawn
@@ -230,7 +242,7 @@ export const CONFIG = {
   edgeArrowRange: 800,     // m: off-screen hunters closer than this get a red arrow at the screen edge
 
   // Multiplayer
-  netVersion: 8,           // raise it whenever the messages between players change
+  netVersion: 9,           // raise it whenever the messages between players change
   netPing: 2,              // s between two "still here" messages
   netTimeout: 12,          // s without any message = connection lost
   netJoinTimeout: 20,      // s to reach the host before giving up
@@ -284,7 +296,7 @@ export const CONFIG = {
   elimBotDefault: 3,
   elimBotWeaveTime: 4,     // s: about this often a bot picks a new place in the corridor
   elimBotWeaveWide: 65,    // m: sideways from the center line (the corridor is ±100)
-  elimBotHeight: [10, 45], // m above the center line (above the trees; ceiling: +120)
+  elimBotHeight: [10, 45], // m above the center line (above the trees)
   elimBotWeaveSpeed: 20,   // m/s: at most this fast sideways / up / down
   elimBotPackAim: 1000,    // m before a boost pack a bot that goes for it steers there (1000: right after the last one)
   // speed: × their plane's cruise + boost speed (and the speed class). Boost: starts at a bar of
@@ -303,7 +315,6 @@ export const CONFIG = {
     ahead: 2500,           // m built ahead of the leader (fog ends at 1500 m)
     behind: 400,           // m kept behind the last racer
     halfWidth: 100,        // m: the corridor (glowing poles at both edges); farther out = off track
-    ceiling: 120,          // m above the center line: higher = off track
     terrainHalf: 400,      // m of terrain on each side (hills fade out toward its edge)
     hillHeight: 70,        // m: the highest hills
     clearance: [45, 20, 10], // m above the hills: middle + two waves, never less than minClear

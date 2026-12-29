@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 import { camera, clamp } from './core.js';
 import { speedEl, ringsEl, timeEl, boostEl, boostBarEl, messageEl, statsEl, warningEl, skinSelect, killsEl, killsValEl, weaponEl, rewardEl, brakeEl, xhair, xctx,
   survivalEl, survTimeEl, survLevelEl, healthBarEl, healthFillEl, missileEl, hurtEl, modeSelect, speedClassEl,
-  healEl, healTextEl } from './dom.js';
+  healEl, healTextEl, outWarnEl, outCountEl } from './dom.js';
 import { state, hitMarker, forward, pointer } from './state.js';
 import { rings, wallDistance, ceilingDistance } from './world.js';
 import { ship, SKINS, plane, setSkin } from './planes.js';
@@ -68,9 +68,19 @@ export function updateHud() {
   // rings + time only mean something in the race
   statsEl.style.display = state.world === 'race' ? '' : 'none';
 
-  const nearBorder = state.world === 'open' && state.mode === 'playing' && state.exploding === 0 &&
-    Math.min(wallDistance(ship.position), ceilingDistance(ship.position)) < CONFIG.borderWarnDistance;
-  warningEl.style.display = nearBorder ? 'block' : 'none';
+  // ceiling (every mode) + walls (city): warning close to them, ENGINE STALL above the ceiling,
+  // a countdown outside the walls
+  const flying = (state.mode === 'playing' || state.mode === 'finished') && state.exploding === 0;
+  const nearCeiling = ceilingDistance(ship.position) < CONFIG.borderWarnDistance;
+  const nearWall = state.world === 'open' && wallDistance(ship.position) < CONFIG.borderWarnDistance;
+  const warning = !flying ? '' : state.stalled ? 'ENGINE STALL'
+    : state.outside > 0 ? '' : nearCeiling || nearWall ? (state.world === 'open' ? 'WORLD BORDER' : 'CEILING') : '';
+  if (warningEl.textContent !== warning && warning) warningEl.textContent = warning;
+  warningEl.classList.toggle('stall', state.stalled);
+  warningEl.style.display = warning ? 'block' : 'none';
+  const outside = flying && state.outside > 0;
+  outWarnEl.style.display = outside ? 'block' : 'none';
+  if (outside) outCountEl.textContent = Math.max(1, Math.ceil(CONFIG.borderGrace - state.outside));
 
   // kills (open world) + weapon status (in flight)
   const inGame = state.mode !== 'ready';

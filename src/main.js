@@ -8,7 +8,7 @@ import { state, keys, pointer, forward, speedFraction, speedFactor } from './sta
 import { scheme, steerInput, boostHeld, brakeHeld, usesCtrl, onControlsChange, showControls, hideControls,
   mouseLocked, lockMouse, unlockMouse, escFreesMouse, updateMouse, followTurn } from './controls.js';
 import { audio, initAudio, updateAudio, beep, playMusic, stopMusic } from './audio.js';
-import { track, rings, openSpawn, wallDistance, ceilingDistance, raceGrid, cityGrid, blinkTowerLights } from './world.js';
+import { track, rings, openSpawn, wallDistance, raceGrid, cityGrid, blinkTowerLights, skyCeiling, followCeiling } from './world.js';
 import { buildTrack, showTrack, startPlace, trackHits, frameAt, followGround } from './trackgen.js';
 import { ship, shipModel, SKINS, plane, stepSkin, loadSkin } from './planes.js';
 import { triggerExplosion, stopAllExplosions, updateExplosions, updateSpeedLines, updateEffects } from './effects.js';
@@ -108,6 +108,8 @@ function placeShip(pos, dir) {
   ship.quaternion.setFromEuler(shipEuler);
   state.yawRate = 0;
   state.pitchRate = 0;
+  state.stalled = false; // (a new place: engine running, inside the walls)
+  state.outside = 0;
 }
 
 function setWorld(world) {
@@ -115,6 +117,7 @@ function setWorld(world) {
   raceGroup.visible = world === 'race';
   openGroup.visible = world === 'open';
   showTrack(world === 'elim'); // Elimination Race: the generated track (trackgen.js)
+  skyCeiling.visible = world !== 'open'; // (the city has its own ceiling + walls)
   if (world === 'race') {
     state.checkpoint.pos.copy(track.getPointAt(0));
     state.checkpoint.dir.copy(track.getTangentAt(0)).normalize();
@@ -299,6 +302,8 @@ connectGame({
 function crash(report = true, ram = -1, ramNpc = -1) {
   if (state.dogfight && report) reportCrash(ram, ramNpc);
   triggerExplosion(ship.position, forward.clone().multiplyScalar(state.speed));
+  state.stalled = false;
+  state.outside = 0;
   state.exploding = state.dogfight ? CONFIG.dogfightRespawn : CONFIG.explosionTime;
   state.speed = 0;
   state.boosting = false;
@@ -389,6 +394,61 @@ function autoLevel(dt) {
   ship.rotateZ(-angle * damp(CONFIG.autoLevel, dt));
 }
 
+// ============================================================================
+// Ceiling (every mode): above CONFIG.worldCeiling the engine stalls. No thrust, no steering: the
+// nose drops toward a dive (same heading, wings level), gravity takes speed while climbing and gives
+// it back diving. CONFIG.stallRecover m below the ceiling the engine starts again.
+// ============================================================================
+const stallTarget = new THREE.Quaternion();
+let stallYaw = 0;     // heading the plane dives along
+let sputterIn = 0;    // s until the next sputter sound
+function startStall() {
+  state.stalled = true;
+  state.boosting = false;
+  state.braking = false;
+  forward.set(0, 0, -1).applyQuaternion(ship.quaternion);
+  if (Math.hypot(forward.x, forward.z) > 0.2) stallYaw = Math.atan2(-forward.x, -forward.z);
+  else { // pointing (almost) straight up / down: on over the top (away from the plane's up)
+    shipUp.set(0, 1, 0).applyQuaternion(ship.quaternion);
+    stallYaw = Math.atan2(shipUp.x, shipUp.z);
+  }
+  sputterIn = 0.45;
+  beep(320, 0.35, 'sawtooth', 0.12);
+  setTimeout(() => beep(150, 0.6, 'sawtooth', 0.12), 180);
+}
+function endStall() {
+  state.stalled = false;
+  state.yawRate = 0;
+  state.pitchRate = 0;
+  beep(330, 0.12, 'square', 0.1);
+  setTimeout(() => beep(660, 0.25, 'square', 0.1), 110);
+}
+function stallFlight(dt) {
+  updateMouse(dt); // (Mouse controls: the cursor still glides back to the middle)
+  state.yawRate = 0;
+  state.pitchRate = 0;
+  forward.set(0, 0, -1).applyQuaternion(ship.quaternion);
+  if (Math.hypot(forward.x, forward.z) > 0.2) stallYaw = Math.atan2(-forward.x, -forward.z);
+  shipEuler.set(-THREE.MathUtils.degToRad(CONFIG.stallDive), stallYaw, 0);
+  stallTarget.setFromEuler(shipEuler);
+  ship.quaternion.rotateTowards(stallTarget, CONFIG.stallTurnRate * dt);
+  forward.set(0, 0, -1).applyQuaternion(ship.quaternion);
+  // gravity along the flight path, drag toward a glide speed (no thrust)
+  const glide = plane().cruise * speedFactor() * CONFIG.stallGlide;
+  state.speed -= CONFIG.stallGravity * forward.y * dt;
+  state.speed += (glide - state.speed) * damp(CONFIG.stallDrag, dt);
+  state.speed = Math.max(CONFIG.stallMinSpeed * speedFactor(), state.speed);
+  // the boost bar refills as usual (it can't be used)
+  state.boostLock = Math.max(0, state.boostLock - dt);
+  if (state.boostLock === 0) state.boost = Math.min(1, state.boost + CONFIG.boostRegen * dt);
+  // the dead engine sputters
+  sputterIn -= dt;
+  if (sputterIn <= 0) {
+    sputterIn = 0.3 + Math.random() * 0.25;
+    beep(55 + Math.random() * 35, 0.12, 'square', 0.08);
+  }
+}
+
 const steer = { yaw: 0, pitch: 0 };
 function updateFlight(dt) {
   // --- blown up: wait, then respawn ---
@@ -401,6 +461,36 @@ function updateFlight(dt) {
     return;
   }
 
+  // --- ceiling: the engine stalls above it, starts again a little below ---
+  if (!state.stalled && ship.position.y > CONFIG.worldCeiling) startStall();
+  else if (state.stalled && ship.position.y < CONFIG.worldCeiling - CONFIG.stallRecover) endStall();
+  if (state.stalled) stallFlight(dt);
+  else flyEngine(dt);
+
+  // --- move ---
+  shipModel.rotation.z = state.yawRate * CONFIG.bankAmount;
+  forward.set(0, 0, -1).applyQuaternion(ship.quaternion);
+  prevPos.copy(ship.position);
+  ship.position.addScaledVector(forward, state.speed * dt);
+
+  // --- world border walls (city modes): borderGrace s to fly back, then the plane explodes ---
+  if (state.world === 'open') {
+    if (wallDistance(ship.position) < 0) {
+      const before = state.outside;
+      state.outside += dt;
+      const left = (t) => Math.ceil(CONFIG.borderGrace - t);
+      if (before === 0 || left(state.outside) < left(before)) beep(before === 0 ? 900 : 700, 0.15, 'square', 0.13);
+      if (state.outside >= CONFIG.borderGrace) { crash(); return; }
+    } else {
+      state.outside = 0;
+    }
+  }
+
+  collide(dt);
+}
+
+// normal flight: steering + speed / boost / brake
+function flyEngine(dt) {
   // --- steering input (keys of the chosen controls, or the mouse: controls.js) ---
   updateMouse(dt); // (Mouse controls: no movement -> slowly back to straight flight)
   steerInput(steer);
@@ -440,20 +530,10 @@ function updateFlight(dt) {
     const rate = state.speed > cruise ? CONFIG.decelRate : CONFIG.accelRate;
     state.speed += (cruise - state.speed) * damp(rate, dt);
   }
+}
 
-  // --- move ---
-  shipModel.rotation.z = state.yawRate * CONFIG.bankAmount;
-  forward.set(0, 0, -1).applyQuaternion(ship.quaternion);
-  prevPos.copy(ship.position);
-  ship.position.addScaledVector(forward, state.speed * dt);
-
-  // --- world border (open world): always deadly, even right after a respawn ---
-  if (state.world === 'open' &&
-      (wallDistance(ship.position) < 1.5 || ceilingDistance(ship.position) < 1.5)) {
-    crash();
-    return;
-  }
-
+// buildings, ground, pillars, the track's corridor, NPCs, players; race rings
+function collide(dt) {
   // --- collisions ---
   state.invulnerable = Math.max(0, state.invulnerable - dt);
   if (state.world === 'elim') { // Elimination Race: corridor, ground, trees (trackgen.js)
@@ -731,6 +811,7 @@ function tick() {
   updateEffects(dt);
   if (state.world === 'open') blinkTowerLights(clock.elapsedTime);
   if (state.world === 'elim') followGround(camera.position);
+  if (skyCeiling.visible) followCeiling(camera.position);
   updateAudio(speedFraction());
   updateHud();
   // Mouse controls with the cursor released: "Click to steer"

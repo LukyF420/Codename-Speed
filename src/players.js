@@ -34,6 +34,7 @@ const BRAKING = 2;
 const EXPLODING = 4;
 const BLINKING = 8;   // just (re)spawned: protected
 const FIRING = 16;    // guns / laser firing (Dogfight)
+const STALLED = 32;   // above the ceiling: engine off (no engine glow)
 
 let jumps = 0; // goes up when the own plane is placed somewhere else (respawn): others must not glide there
 export const countJump = () => { jumps = (jumps + 1) % 256; };
@@ -44,7 +45,7 @@ export function packSelf(now) {
   d.setUint8(0, TYPE_STATE);
   d.setUint8(2, (state.boosting ? BOOSTING : 0) | (state.braking ? BRAKING : 0) |
     (state.exploding > 0 ? EXPLODING : 0) | (state.invulnerable > 0 ? BLINKING : 0) |
-    (state.firing && state.exploding === 0 ? FIRING : 0));
+    (state.firing && state.exploding === 0 ? FIRING : 0) | (state.stalled ? STALLED : 0));
   d.setUint8(3, jumps);
   d.setUint32(4, Math.round(now * 10)); // 0.1 ms
   ship.position.toArray().forEach((v, i) => d.setFloat32(8 + i * 4, v));
@@ -254,7 +255,7 @@ function updatePlane(p, dt, now) {
     // engine glow, like the own plane (see updateEffects)
     const boosting = a.flags & BOOSTING;
     const braking = a.flags & BRAKING;
-    const size = boosting ? 1.6 + Math.random() * 0.4 : braking ? 0.55 + Math.random() * 0.1 : 0.9 + Math.random() * 0.15;
+    const size = a.flags & STALLED ? 0.001 : boosting ? 1.6 + Math.random() * 0.4 : braking ? 0.55 + Math.random() * 0.1 : 0.9 + Math.random() * 0.15;
     for (const e of p.engines) e.scale.setScalar(size);
     p.engineMat.color.setHex(boosting ? 0x6fd3ff : braking ? 0xa8461a : 0xff8a2a);
   }

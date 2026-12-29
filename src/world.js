@@ -666,6 +666,17 @@ export const borderCeilMat = new THREE.MeshBasicMaterial({
   ceiling.position.y = CONFIG.worldCeiling;
   openGroup.add(ceiling);
 }
+// Race + Elimination Race: the same ceiling (no walls), following the camera in whole 100 m steps
+// (one grid square), so the grid doesn't slide
+export const skyCeiling = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.worldSize, CONFIG.worldSize), borderCeilMat);
+skyCeiling.rotation.x = -Math.PI / 2;
+skyCeiling.position.y = CONFIG.worldCeiling;
+skyCeiling.visible = false;
+scene.add(skyCeiling);
+export function followCeiling(camPos) {
+  skyCeiling.position.x = Math.round(camPos.x / 100) * 100;
+  skyCeiling.position.z = Math.round(camPos.z / 100) * 100;
+}
 
 // distance from p to the nearest wall / to the ceiling (negative = outside)
 export const wallDistance = (p) => worldHalf - Math.max(Math.abs(p.x), Math.abs(p.z));

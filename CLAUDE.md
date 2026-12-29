@@ -196,7 +196,7 @@ elimination.js + trackgen.js; values: Elimination Race block + `track` in `CONFI
   green tint, 0.5 m lower). Terrain triangles are counter-clockwise seen from above (faces up:
   the other way round the hills are drawn hollow). Planned: more sections (overground canyon, city,
   caves).
-- Corridor: |u| > 100 m (`halfWidth`, 200 m wide) or > 120 m above the center line = off track:
+- Corridor: |u| > 100 m (`halfWidth`, 200 m wide) = off track (above: only the stalling ceiling):
   back on the center line at the same place, 70 % speed, short protection, "OFF TRACK" (also shown
   within 20 m of the edge).
   Ground / trees = crash: explode, back on the track where you crashed after 1 s.
@@ -278,11 +278,15 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
 - Crash checks run along the whole way since the last frame, at most `crashStep` (4 m) apart, and
   ramming uses the closest point of that way (fast planes move ~10 m per frame; sky bridges are 9 m).
 - **Race**: fly through 40 rings along a canyon track against the clock. A crash respawns
-  you at the last ring.
+  you at the last ring. No walls; the stalling ceiling at 450 m (see Flight).
 - **Open World**: free flight over a 6 × 6 km city. A glowing world border (4 walls + a ceiling
-  at 450 m) surrounds the map; touching it is deadly. A crash respawns you above Times Square.
+  at 450 m) surrounds the map. Outside a wall: "RETURN TO THE MAP" + a 3 s countdown (beep each
+  second, pulsing red edges, `borderGrace`); back inside cancels it, at 0 the plane explodes (a
+  normal crash; Survival: game over). The ceiling stalls the engine (see Flight). Same in every
+  city mode (Survival, Dogfight, Fly together). A crash respawns you above Times Square.
   The "WORLD BORDER" warning and the ceiling glow start 50 m away (`borderWarnDistance`); the walls
-  already start glowing brighter from 200 m (`borderGlowDistance`).
+  already start glowing brighter from 200 m (`borderGlowDistance`). Walls + ceiling fade out while
+  the camera is within `borderCamFade` (25 m), so no grid line covers the screen.
 - **The city** (world.js, all values in the City block of `CONFIG`):
   - 4 straight 70 m boulevards (x and z = -1500 / 0 / 1500) split the map into 16 blocks. A row of
     buildings lined up with the boulevard runs along every block edge (frontage).
@@ -305,10 +309,18 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
     all collision / line-of-sight / laser / NPC path checks go through `ObstacleGrid` (core.js).
 - **Survival**: Open World map, the 8 NPC planes hunt you; survive as long as possible.
   See the Survival section.
-- Every crash (pillar, building, ground, border) makes the ship explode, then it respawns after
+- Every crash (pillar, building, ground, 3 s outside the walls) makes the ship explode, then it respawns after
   about 1 s with a short blinking safe period (not in Survival: there a crash ends the run).
 
 ## Flight
+
+- Ceiling (`worldCeiling`, 450 m, every mode; Race + Elimination Race: `skyCeiling` in world.js,
+  following the camera): above it the engine stalls (`state.stalled`, main.js): no thrust, no
+  boost, no steering, engine glow off (also for the others: STALLED flag), "ENGINE STALL",
+  sputtering. The nose turns toward a `stallDive` (35°) dive, same heading, wings level
+  (`stallTurnRate`); gravity (`stallGravity`) takes speed while climbing and gives it back diving,
+  drag pulls it toward `stallGlide` × cruise. `stallRecover` (30 m) below the ceiling the engine
+  starts again. Weapons still work. (A 60° climb at 1080 km/h rises ~105 m above it.)
 
 - Free rotation around the ship's own axes: pitch is unlimited, so loops are possible
   (intentional — do not add a pitch clamp back). The camera's "up" follows the ship.
@@ -418,7 +430,7 @@ Dogfight NPCs (built, mpnpcs.js; values: `npcSwitchMargin`, `npcLevels` in `CONF
   Spinning green ring (24 m wide, `healthPackScale` 3) with a plus; pickup = flying into an
   invisible 48 m cube around it. Heals to
   full (green flash, "+HEALTH"), comes back after 60 s, isn't used up at full health. Shown with a
-  green square + distance on screen, green edge arrow off screen (any distance). Any crash (building, ground, border, ramming a hunter) or 0 HP = game over:
+  green square + distance on screen, green edge arrow off screen (any distance). Any crash (building, ground, 3 s outside the walls, ramming a hunter) or 0 HP = game over:
   "SURVIVED m:ss · kills · best". Best time per speed class saved in localStorage
   (`speed.survivalBest` for Subsonic, `speed.survivalBest.<class id>` for the others), shown in the
   Survival entry of the MODE dropdown for the chosen class.

@@ -131,7 +131,10 @@ in Singleplayer.
   boost bar.
 - **The city:** districts with streets at different angles, buildings rising toward a
   "Times Square" centre with glowing billboards, sky bridges you can fly under, twin towers
-  with a 50 m gap to thread, and a deadly glowing world border.
+  with a 50 m gap to thread, and a glowing world border: outside a wall you have 3 seconds to
+  fly back before your plane explodes.
+- **Ceiling (every mode, 450 m):** fly above it and your engine stalls: no thrust, no steering,
+  the plane noses down and glides back until the engine starts again 30 m below.
 - **Pickups:** 8 boost packs (blue, in narrow streets) in Open World and Survival;
   4 health packs (green, in the corners) in Survival.
 - **Survival:** hunters dodge buildings, fire guns, homing rockets (faster than your boost,
