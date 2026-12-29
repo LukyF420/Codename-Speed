@@ -278,20 +278,22 @@ export const CONFIG = {
   elimProgressRate: 10,    // own progress sent to the host per second
   elimStateRate: 4,        // standings sent by the host per second
   elimLastWarn: 5,         // s before an elimination the last player sees "LAST PLACE"
-  elimOffWarn: 15,         // m from the corridor edge: "OFF TRACK" warning
+  elimOffWarn: 20,         // m from the corridor edge: "OFF TRACK" warning
   // Singleplayer: bots (elimbots.js). They follow the track (never crash), weaving inside the corridor.
   elimBotCounts: [1, 2, 3, 4, 5, 6, 7],
   elimBotDefault: 3,
   elimBotWeaveTime: 4,     // s: about this often a bot picks a new place in the corridor
-  elimBotWeaveWide: 38,    // m: sideways from the center line (the corridor is ±60)
+  elimBotWeaveWide: 65,    // m: sideways from the center line (the corridor is ±100)
   elimBotHeight: [10, 45], // m above the center line (above the trees; ceiling: +120)
-  elimBotWeaveSpeed: 9,    // m/s: at most this fast sideways / up / down
+  elimBotWeaveSpeed: 20,   // m/s: at most this fast sideways / up / down
+  elimBotPackAim: 1000,    // m before a boost pack a bot that goes for it steers there (1000: right after the last one)
   // speed: × their plane's cruise + boost speed (and the speed class). Boost: starts at a bar of
-  // boostAt (after waiting boostWait s at it), stops at boostStop
+  // boostAt (after waiting boostWait s at it), stops at boostStop.
+  // packChance: how often a bot steers for the next boost pack
   elimBotLevels: {
-    easy: { speed: 0.9, boostAt: 1, boostStop: 0.5, boostWait: 6 },
-    normal: { speed: 1, boostAt: 1, boostStop: 0.25, boostWait: 0 },
-    hard: { speed: 1.05, boostAt: 0.5, boostStop: 0.05, boostWait: 0 },
+    easy: { speed: 0.9, boostAt: 1, boostStop: 0.5, boostWait: 6, packChance: 0.3 },
+    normal: { speed: 1, boostAt: 1, boostStop: 0.25, boostWait: 0, packChance: 0.6 },
+    hard: { speed: 1.05, boostAt: 0.5, boostStop: 0.05, boostWait: 0, packChance: 1 },
   },
   // the generated track (trackgen.js): a center line that never turns back (heading within
   // ±75° of north), built in chunks ahead of the leader and removed behind the last racer
@@ -300,7 +302,7 @@ export const CONFIG = {
     chunk: 400,            // m of track per chunk (terrain, poles, trees)
     ahead: 2500,           // m built ahead of the leader (fog ends at 1500 m)
     behind: 400,           // m kept behind the last racer
-    halfWidth: 60,         // m: the corridor (glowing poles at both edges); farther out = off track
+    halfWidth: 100,        // m: the corridor (glowing poles at both edges); farther out = off track
     ceiling: 120,          // m above the center line: higher = off track
     terrainHalf: 400,      // m of terrain on each side (hills fade out toward its edge)
     hillHeight: 70,        // m: the highest hills
@@ -309,7 +311,10 @@ export const CONFIG = {
     poleGap: 40,           // m between two corridor poles
     treesPerChunk: 60,
     startS: 150,           // m along the track: the start line
-    gridGap: 14,           // m between two start places (all side by side)
+    gridGap: 20,           // m between two start places (all side by side)
+    boostFirst: 600,       // m along the track: the first boost pack
+    boostGap: 1000,        // m between two boost packs (every player has their own)
+    packHeight: 15,        // m: boost packs above the center line
   },
 
   // Misc

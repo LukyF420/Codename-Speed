@@ -76,7 +76,7 @@ export const hurtPlayer = damagePlayer; // (Dogfight NPC lasers, mpnpcs.js)
 // ============================================================================
 // Pack = spinning ring with a symbol + glow, built 8 m wide and scaled by healthPackScale.
 const packRingGeo = new THREE.TorusGeometry(4, 0.45, 10, 40); // stands upright
-function makePack(spot, color, symbol) {
+function packModel(color, symbol) {
   const mat = new THREE.MeshBasicMaterial({ color, fog: false });
   const group = new THREE.Group();
   group.add(new THREE.Mesh(packRingGeo, mat));
@@ -87,8 +87,12 @@ function makePack(spot, color, symbol) {
   }));
   glow.scale.setScalar(22);
   group.add(glow);
-  group.position.copy(spot);
   group.scale.setScalar(CONFIG.healthPackScale);
+  return group;
+}
+function makePack(spot, color, symbol) {
+  const group = packModel(color, symbol);
+  group.position.copy(spot);
   group.visible = false;
   openGroup.add(group);
   // on: in use in this flight (multiplayer extra boost packs only with enough players)
@@ -177,11 +181,15 @@ function flameShape(w, h) { // flame outline, base at y = -h/2, tip at +h/2
 const flameGeo = new THREE.ExtrudeGeometry(flameShape(4.4, 6), { depth: 0.5, bevelEnabled: false }).translate(0, 0, -0.25);
 const flameCoreGeo = new THREE.ShapeGeometry(flameShape(2.2, 3.2)).translate(0, -1.3, 0);
 const flameCoreMat = new THREE.MeshBasicMaterial({ color: 0xbfe8ff, fog: false, side: THREE.DoubleSide });
-export const boostPacks = boostPackSpots.map((spot) => makePack(spot, 0x2f8cff, (mat) => [
+const boostSymbol = (mat) => [
   new THREE.Mesh(flameGeo, mat),
   new THREE.Mesh(flameCoreGeo, flameCoreMat).translateZ(0.3),  // light inner flame, front ...
   new THREE.Mesh(flameCoreGeo, flameCoreMat).translateZ(-0.3), // ... and back
-]));
+];
+export const boostPacks = boostPackSpots.map((spot) => makePack(spot, 0x2f8cff, boostSymbol));
+// (Elimination Race: the packs along the track, elimination.js. Dispose its first child's material.)
+export const boostPackModel = () => packModel(0x2f8cff, boostSymbol);
+export const boostPackSound = () => [392, 523, 784, 1175].forEach((f, k) => setTimeout(() => beep(f, 0.12, 'sawtooth', 0.08), k * 50));
 
 export function resetBoostPacks(show) {
   resetPackList(boostPacks, show);
@@ -208,7 +216,7 @@ export function updateBoostPacks(dt) {
     fillBoost();
     usePack(p, CONFIG.boostPackRespawn);
     if (packHook.taken) packHook.taken('boost', i);
-    [392, 523, 784, 1175].forEach((f, k) => setTimeout(() => beep(f, 0.12, 'sawtooth', 0.08), k * 50));
+    boostPackSound();
   });
 }
 

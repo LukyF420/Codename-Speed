@@ -1,13 +1,14 @@
 // Elimination Race in Singleplayer: the bots. They don't fly with physics: each one moves along
 // the generated track (trackgen.js) at its plane's speed and weaves a little sideways and up / down
 // inside the corridor, so it never crashes and never leaves the track (cheap: 7 bots at 60 FPS).
-// They use boost like a player (same energy bar, drain, refill and lockout), in bursts.
+// They use boost like a player (same energy bar, drain, refill and lockout), in bursts, and have
+// their own boost packs (some steer for the next one: packChance of their level).
 // elimination.js runs the race and decides who is out. Values: elimBot* in CONFIG.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { scene, clamp, damp } from './core.js';
 import { state, speedFactor } from './state.js';
-import { frameAt, startPlace } from './trackgen.js';
+import { frameAt, startPlace, packAt, packS, packsUpTo } from './trackgen.js';
 import { SKINS } from './planes.js';
 import { PLAYER_COLORS } from './players.js';
 
@@ -50,10 +51,12 @@ export function startBots(count, levelName) {
       s: CONFIG.track.startS, u: (slot - 3.5) * CONFIG.track.gridGap, v: 0, // along, sideways, above the center line
       uTarget: 0, vTarget: 0, uVel: 0, vVel: 0, nextWeave: 2 + Math.random() * 2,
       speed: 0, boost: 1, boostLock: 0, boosting: false, wait: 0,
+      nextPack: 0, packU: 0, goForPack: false, packs: 0, // the next boost pack ahead: where, and does it steer for it
       yaw: Math.atan2(-start.dir.x, -start.dir.z), bank: 0,
       pos: start.pos.clone(), shown: true, exploding: false, out: false,
     };
     b.uTarget = b.u;
+    nextPack(b);
     root.position.copy(b.pos);
     root.quaternion.setFromUnitVectors(tmp.set(0, 0, -1), start.dir);
     bots.set(id, b);
@@ -91,10 +94,33 @@ function decideBoost(b, dt) {
   }
 }
 
-// a new place in the corridor to drift to, every few seconds
+// boost packs: passing one (inside the pickup cube) fills the bar; steering for the next one, if
+// the level's packChance says so (decided once per pack), from packAim m before it
+const packPos = new THREE.Vector3();
+function nextPack(b) {
+  b.packU = packAt(b.nextPack, packPos).u;
+  b.goForPack = Math.random() < level.packChance;
+}
+function checkPacks(b) {
+  if (b.s < packS(b.nextPack)) return;
+  const half = CONFIG.healthPackHitbox / 2;
+  if (b.boost < 1 && Math.abs(b.u - b.packU) < half && Math.abs(b.v - CONFIG.track.packHeight) < half) {
+    b.boost = 1;
+    b.boostLock = 0;
+    b.packs++; // (picked up: tests)
+  }
+  b.nextPack = packsUpTo(b.s) + 1;
+  nextPack(b);
+}
+
+// a new place in the corridor to drift to, every few seconds (or the next boost pack)
 function weave(b, dt) {
   b.nextWeave -= dt;
-  if (b.nextWeave <= 0) {
+  if (b.goForPack && packS(b.nextPack) - b.s < CONFIG.elimBotPackAim) {
+    b.uTarget = b.packU;
+    b.vTarget = CONFIG.track.packHeight;
+    b.nextWeave = Math.max(b.nextWeave, 1);
+  } else if (b.nextWeave <= 0) {
     b.nextWeave = CONFIG.elimBotWeaveTime * (0.6 + Math.random() * 0.8);
     b.uTarget = (Math.random() * 2 - 1) * CONFIG.elimBotWeaveWide;
     b.vTarget = CONFIG.elimBotHeight[0] + Math.random() * (CONFIG.elimBotHeight[1] - CONFIG.elimBotHeight[0]);
@@ -118,6 +144,7 @@ export function updateBots(dt, racing) {
       if (b.boosting) b.speed += (b.plane.boost * factor - b.speed) * damp(CONFIG.boostAccelRate, dt);
       else b.speed += (cruise - b.speed) * damp(b.speed > cruise ? CONFIG.decelRate : CONFIG.accelRate, dt);
       b.s += b.speed * dt;
+      checkPacks(b);
       weave(b, dt);
     }
     frameAt(b.s, frame);

@@ -205,9 +205,12 @@
     #matchtime.low { color: #ff5a6e; }
     #killfeed { position: absolute; right: 32px; top: 24px; text-align: right; font-size: 16px; font-weight: 700; line-height: 1.6; white-space: pre; }
     #elimhud { display: none; position: absolute; left: 0; right: 0; top: 18px; text-align: center; pointer-events: none; }
-    #elimpos { font-size: 34px; font-weight: 800; letter-spacing: 3px; }
-    #elimpos small { font-size: 18px; opacity: 0.75; letter-spacing: 1px; }
-    #elimnext { margin-top: 2px; font-size: 20px; font-weight: 800; letter-spacing: 3px; }
+    #elimnext { margin-top: 2px; font-size: 24px; font-weight: 800; letter-spacing: 3px; }
+    #elimlist { display: none; position: absolute; left: 32px; top: 24px; font-size: 18px; font-weight: 700; line-height: 1.5;
+      white-space: pre; pointer-events: none; text-shadow: 0 0 4px #000; }
+    #elimlist .gap { opacity: 0.75; font-weight: 600; }
+    #elimlist .last .gap { color: #ff5a6e; opacity: 1; }
+    #elimlist .out { opacity: 0.4; }
     #elimnext.low { color: #ff5a6e; }
     #elimlast, #elimwarn { display: none; margin-top: 10px; font-size: 26px; font-weight: 800; letter-spacing: 5px; color: #ff3355;
       text-shadow: 0 0 12px rgba(255, 50, 80, 0.8); animation: elimblink 0.5s steps(2) infinite; }
@@ -264,8 +267,8 @@
     <div id="notice">Press Esc again to end the flight for everyone</div>
     <div id="matchtime"></div>
     <div id="killfeed"></div>
+    <div id="elimlist"></div>
     <div id="elimhud">
-      <div id="elimpos"></div>
       <div id="elimnext"></div>
       <div id="elimlast">LAST PLACE</div>
       <div id="elimwarn">OFF TRACK</div>

@@ -76,6 +76,21 @@ function makeHeights(n) {
   }
 }
 
+// Boost packs: number n sits boostFirst + n · boostGap m along the track, in the left, middle or
+// right part of the corridor (from the seed: the same for everyone), packHeight above the center
+// line. Every player has their own (elimination.js); the bots too (elimbots.js).
+const LANES = [-0.6, 0, 0.6];
+const packFrame = { pos: new THREE.Vector3(), dir: new THREE.Vector3(), right: new THREE.Vector3() };
+export const packS = (n) => T.boostFirst + n * T.boostGap;
+export const packsUpTo = (s) => (s < T.boostFirst ? -1 : Math.floor((s - T.boostFirst) / T.boostGap)); // last pack at or before s
+export function packAt(n, out = new THREE.Vector3()) {
+  const u = LANES[Math.floor(mulberry32(seed * 97 + n * 131)() * LANES.length)] * T.halfWidth;
+  frameAt(packS(n), packFrame);
+  out.copy(packFrame.pos).addScaledVector(packFrame.right, u);
+  out.y += T.packHeight;
+  return { u, pos: out };
+}
+
 // a point on the center line + its direction and right side, s m along the track
 export function frameAt(s, out = { pos: new THREE.Vector3(), dir: new THREE.Vector3(), right: new THREE.Vector3() }) {
   const f = Math.max(0, s) / STEP;
@@ -160,7 +175,7 @@ function buildChunk(c) {
   for (let r = 0; r < ROWS; r++) {
     for (let k = 0; k < COLS - 1; k++) {
       const a = r * COLS + k, b = a + 1, d = a + COLS, e = d + 1;
-      index.push(a, d, b, b, d, e);
+      index.push(a, b, d, b, e, d); // (counter-clockwise seen from above: the faces point up)
     }
   }
   const terrain = new THREE.BufferGeometry();

@@ -31,8 +31,9 @@ The host chooses the match:
   kill. NPCs are in the ranking with their own kills and deaths, but only a player can win.
 - With 4, 6 and 8 players in a flight, 2 more boost packs appear each time.
 - **Elimination Race:** no weapons. Everyone races along a new, randomly generated track (rolling
-  countryside between glowing poles). After 20 s the player furthest behind is out, then again
-  every 10 s, until the last one left wins. Leaving the corridor puts you back on the track; a crash
+  countryside between glowing poles, 200 m wide). After 20 s the player furthest behind is out,
+  then again every 10 s, until the last one left wins. Boost packs every kilometer: everyone has
+  their own, so nobody can take yours. The standings are in the top left corner. Leaving the corridor puts you back on the track; a crash
   puts you back where you crashed. Players who are out watch the leader. Needs at least 2 players;
   nobody can join a race that is already running. Hold **Tab** for the standings.
 - **Fly together:** no weapons, just flying over the city.

@@ -300,7 +300,8 @@ export function endFlight() {
 let shownList = '';
 function drawFlightList(now) {
   noticeEl.style.display = state.multi && now - endPressed < CONFIG.hostEndConfirm * 1000 ? 'block' : 'none';
-  const rows = !state.multi ? [] : lobby.players.map((p) => ({
+  // (Elimination Race: its own standings list in that corner, elimination.js)
+  const rows = !state.multi || state.elim ? [] : lobby.players.map((p) => ({
     name: p.name, color: PLAYER_COLORS[p.slot], kills: activeMatch().kills(p.id),
     note: p.id === lobby.me ? 'you' : !p.flying ? 'in the lobby' : others.get(p.id)?.shown || hiddenPlayers.has(p.id) ? '' : 'away',
   }));

@@ -6,12 +6,13 @@
 // the host, messages go straight to the functions, and the clock is the game's clock.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { elimHudEl, elimPosEl, elimNextEl, elimLastEl, elimWarnEl, messageEl, scoreboardEl, scoreHeadEl, scoreRowsEl,
+import { elimHudEl, elimListEl, elimNextEl, elimLastEl, elimWarnEl, messageEl, scoreboardEl, scoreHeadEl, scoreRowsEl,
   scoreNoteEl, scoreColEls } from './dom.js';
-import { state, keys } from './state.js';
+import { state, keys, fillBoost } from './state.js';
 import { beep } from './audio.js';
 import { ship } from './planes.js';
-import { locate, updateTrack, frameAt } from './trackgen.js';
+import { locate, updateTrack, frameAt, elimGroup, packAt, packsUpTo } from './trackgen.js';
+import { boostPackModel, boostPackSound } from './survival.js';
 import { sendToHost, sendToGuest } from './net.js';
 import { PLAYER_COLORS, others, hiddenPlayers } from './players.js';
 import { bots, startBots, stopBots, botOut, updateBots, SOLO_SLOTS } from './elimbots.js';
@@ -151,7 +152,10 @@ function hostEnd() {
 function guestMessage(msg) {
   if (!state.elim || msg.t !== 'estate' || !Array.isArray(msg.list) || !Array.isArray(msg.out)) return;
   view.progress = new Map(msg.list.filter((e) => Array.isArray(e) && isId(e[0]) && isS(e[1])).slice(0, CONFIG.lobbyMaxPlayers));
-  view.out = msg.out.filter(isId).slice(0, CONFIG.lobbyMaxPlayers);
+  const out = msg.out.filter(isId).slice(0, CONFIG.lobbyMaxPlayers);
+  // someone else is out: a sound for everyone still racing (the one who is out: knockedOut)
+  if (!me.out && out.some((id) => id !== myId() && !view.out.includes(id))) outSound();
+  view.out = out;
   view.nextAt = typeof msg.next === 'number' && msg.next >= 0 ? now() + Math.min(msg.next, 600000) : 0;
   if (msg.over === true && !view.over) view.overAt = now();
   view.over = msg.over === true;
@@ -159,6 +163,12 @@ function guestMessage(msg) {
   hiddenPlayers.clear();
   if (!solo) for (const id of view.out) if (id !== lobby.me) hiddenPlayers.add(id);
   if (!me.out && view.out.includes(myId())) knockedOut();
+}
+
+// another racer is out: a short falling two-tone (Effects channel)
+function outSound() {
+  beep(880, 0.12, 'square', 0.09);
+  setTimeout(() => beep(587, 0.22, 'square', 0.09), 120);
 }
 
 // out: the own plane disappears, the camera follows the leader
@@ -214,6 +224,7 @@ export function beginElimination(soloRace = null) {
   me.out = false;
   me.offUntil = 0;
   ship.visible = true;
+  clearPacks(); // (a new track)
   if (isHost()) startHostRace();
 }
 
@@ -222,12 +233,61 @@ export function stopElimination() {
   host.over = true;
   hiddenPlayers.clear();
   stopBots();
+  clearPacks();
   solo = false;
   soloEnd = null;
+  elimListEl.style.display = 'none';
+  shownList = '';
   ship.visible = true;
   elimHudEl.style.display = 'none';
   scoreboardEl.style.display = 'none';
   messageEl.replaceChildren();
+}
+
+// ============================================================================
+// Boost packs along the track: every player has their own (taking one hides it only here)
+// ============================================================================
+const packs = new Map(); // pack number -> model (only near the racers)
+const taken = new Set(); // pack numbers we took
+function dropPack(n) {
+  const g = packs.get(n);
+  elimGroup.remove(g);
+  g.children[0].material.dispose(); // (ring + flame)
+  g.children[g.children.length - 1].material.dispose(); // (glow)
+  packs.delete(n);
+}
+function updatePacks(dt, lo, hi) {
+  const from = Math.max(0, packsUpTo(lo) + 1), to = packsUpTo(hi);
+  for (const n of [...packs.keys()]) if (n < from || n > to) dropPack(n);
+  for (let n = from; n <= to; n++) {
+    if (!packs.has(n)) {
+      const g = boostPackModel();
+      packAt(n, g.position);
+      elimGroup.add(g);
+      packs.set(n, g);
+    }
+    const g = packs.get(n);
+    g.visible = !taken.has(n);
+    g.rotation.y += dt * 1.8; // spin
+  }
+  state.boostFlash = Math.max(0, state.boostFlash - dt * 1.5);
+  // pickup: fly into the cube around it; fills the bar, ends the lockout (not used at a full bar)
+  if (me.out || state.mode !== 'playing' || state.exploding > 0 || state.boost >= 1) return;
+  const half = CONFIG.healthPackHitbox / 2, p = ship.position;
+  for (const [n, g] of packs) {
+    if (taken.has(n)) continue;
+    const q = g.position;
+    if (Math.abs(p.x - q.x) < half && Math.abs(p.y - q.y) < half && Math.abs(p.z - q.z) < half) {
+      taken.add(n);
+      g.visible = false;
+      fillBoost();
+      boostPackSound();
+    }
+  }
+}
+function clearPacks() {
+  for (const n of [...packs.keys()]) dropPack(n);
+  taken.clear();
 }
 
 // own place on the track (main.js: off-track resets + respawns use it)
@@ -253,7 +313,9 @@ export function updateElimination(dt) {
   // keep the track built from the last racer to ahead of the leader
   const all = [...view.progress].filter(([id]) => !view.out.includes(id)).map(([, s]) => s);
   if (!me.out || !all.length) all.push(me.s);
-  updateTrack(Math.max(...all) + T.ahead, Math.min(...all) - T.behind);
+  const hi = Math.max(...all) + T.ahead, lo = Math.min(...all) - T.behind;
+  updateTrack(hi, lo);
+  updatePacks(dt, lo, hi);
   if (solo) { // (our game is the host: the standings every frame)
     hostTick();
     if (state.elim) sendStandings(); // (not when hostTick just ended the race: back in the menu)
@@ -277,9 +339,36 @@ export function spectateTarget() {
 }
 
 // ============================================================================
-// HUD: place, next elimination, warnings, standings (Tab / end)
+// HUD: standings list (top left), next elimination, warnings, standings board (Tab / end)
 // ============================================================================
 let shownBoard = '';
+let shownList = '';
+// top left: one row per racer, best first: place, name (own row: ▶), gap to the leader; the last
+// one racing in red; those who are out at the bottom, greyed out
+function drawList(rows, racingRows) {
+  const lead = racingRows[0]?.s ?? 0;
+  const lastId = racingRows.length >= 2 ? racingRows[racingRows.length - 1].id : -1;
+  const list = rows.map((r) => ({
+    text: `${r.id === myId() ? '▶ ' : '   '}${r.place}. ${r.name}`, color: r.color, out: r.out, last: r.id === lastId,
+    gap: r.out ? 'OUT' : r.place === 1 ? 'leader' : `-${Math.round((lead - r.s) / 10) * 10} m`,
+  }));
+  const key = JSON.stringify(list);
+  if (key === shownList) return;
+  shownList = key;
+  elimListEl.replaceChildren(...list.map((r) => {
+    const row = document.createElement('div');
+    if (r.out) row.className = 'out';
+    else if (r.last) row.className = 'last';
+    const name = document.createElement('span');
+    name.textContent = r.text; // (names come from other people: textContent only)
+    name.style.color = r.color;
+    const gap = document.createElement('span');
+    gap.className = 'gap';
+    gap.textContent = `   ${r.gap}`;
+    row.append(name, gap);
+    return row;
+  }));
+}
 let shownMessage = '';
 function showMessage(big, small) {
   const key = `${big}|${small}`;
@@ -297,20 +386,15 @@ function drawHud() {
   const mine = rows.find((r) => r.id === myId());
   const flying = state.mode !== 'countdown';
 
-  // place + countdown to the next elimination
+  // standings list + countdown to the next elimination
   elimHudEl.style.display = 'block';
-  elimPosEl.replaceChildren();
-  if (mine && !mine.out && !view.over) {
-    elimPosEl.append(`P ${mine.place}`);
-    const of = document.createElement('small');
-    of.textContent = ` / ${racingRows.length}`;
-    elimPosEl.append(of);
-  }
+  elimListEl.style.display = 'block';
+  drawList(rows, racingRows);
   const left = view.nextAt ? Math.max(0, (view.nextAt - t) / 1000) : -1;
   const showNext = flying && !view.over && left >= 0 && racingRows.length >= 2;
   elimNextEl.textContent = showNext ? `NEXT OUT IN ${Math.ceil(left)}` : '';
   elimNextEl.classList.toggle('low', showNext && left <= CONFIG.elimLastWarn);
-  const last = showNext && mine && !mine.out && racingRows[racingRows.length - 1]?.id === lobby.me && left <= CONFIG.elimLastWarn;
+  const last = showNext && mine && !mine.out && racingRows[racingRows.length - 1]?.id === myId() && left <= CONFIG.elimLastWarn;
   elimLastEl.style.display = last ? 'block' : 'none';
   const nearEdge = !me.out && flying && Math.abs(me.u) > T.halfWidth - CONFIG.elimOffWarn;
   elimWarnEl.style.display = !me.out && (nearEdge || t < me.offUntil) ? 'block' : 'none';

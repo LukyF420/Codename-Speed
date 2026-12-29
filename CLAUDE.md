@@ -193,11 +193,19 @@ elimination.js + trackgen.js; values: Elimination Race block + `track` in `CONFI
   never below `minClear` above any hill inside the corridor. Built in 400 m chunks from the last
   racer to 2.5 km ahead of the leader, removed behind (terrain strip ±400 m with field colors, poles
   every 40 m: cyan left / pink right, trees). The ground plane follows the camera (40 m tiles,
-  green tint, 0.5 m lower). Planned: more sections (overground canyon, city, caves), boost gates.
-- Corridor: |u| > 60 m or > 120 m above the center line = off track: back on the center line at
-  the same place, 70 % speed, short protection, "OFF TRACK" (also shown within 15 m of the edge).
+  green tint, 0.5 m lower). Terrain triangles are counter-clockwise seen from above (faces up:
+  the other way round the hills are drawn hollow). Planned: more sections (overground canyon, city,
+  caves).
+- Corridor: |u| > 100 m (`halfWidth`, 200 m wide) or > 120 m above the center line = off track:
+  back on the center line at the same place, 70 % speed, short protection, "OFF TRACK" (also shown
+  within 20 m of the edge).
   Ground / trees = crash: explode, back on the track where you crashed after 1 s.
-- Start: all side by side on the start line (14 m apart by slot). No weapons, players fly through
+- Boost packs (same blue model as in the city, `boostPackModel` in survival.js): every `boostGap`
+  (1000) m from `boostFirst` (600) m, left / middle / right of the corridor (±60 m, from the seed:
+  the same for everyone), `packHeight` (15) m above the center line. **Every player has their own**:
+  taking one hides it only on your screen (no messages). Pickup like in the city (48 m cube, fills
+  the bar + ends the lockout, not at a full bar). Only the packs near the racers exist (elimination.js).
+- Start: all side by side on the start line (20 m apart by slot). No weapons, players fly through
   each other, name tags like "Fly together". The other players' planes live in the scene (not the
   city's group).
 - Each player measures its own progress (m along the track) and sends `eprog` 10×/s; the host keeps
@@ -208,17 +216,21 @@ elimination.js + trackgen.js; values: Elimination Race block + `track` in `CONFI
   then everyone is back in the lobby.
 - Out: the own plane disappears (also for the others: `hiddenPlayers` in players.js), "ELIMINATED ·
   nth place · watching <leader>", the camera follows the leader.
-- HUD: place "P 3 / 6", "NEXT OUT IN n" (red in the last 5 s), "LAST PLACE" for the last player in
-  the last 5 s, place / OUT before the names in the list, standings while Tab is held (GAP to the
-  leader, STATUS) and at the end.
+- HUD: standings list top left (`#elimlist`, replaces the lobby's flight list in a race): place, name
+  in its color (own row ▶), gap to the leader (10 m steps); the last one racing red, those out at
+  the bottom greyed with OUT. "NEXT OUT IN n" top center (red in the last 5 s), "LAST PLACE" for the
+  last player in the last 5 s, standings board while Tab is held (GAP, STATUS) and at the end.
+- Sound: when another racer is out, everyone still racing hears a falling two-tone (Effects).
 - Singleplayer (MODE "Elimination Race"): the same race against 1–7 bots, only in this browser
   (no PeerJS). elimination.js runs as its own host (`solo`): messages go straight to the functions,
   the clock is the game's clock (stops with the tab), standings every frame. You start in the middle
   of the line (`SOLO_SLOTS` in elimbots.js), a new seed every race. Esc leaves at once; after the
   result: back to the Singleplayer menu. Unlocks nothing.
 - Bots (elimbots.js, values `elimBot*` in `CONFIG`): no physics, they move along the track at their
-  plane's cruise / boost (× speed class × level speed), weave inside the corridor (±38 m sideways,
-  10–45 m above the center line), never crash or leave it. Boost like a player (same energy bar,
+  plane's cruise / boost (× speed class × level speed), weave inside the corridor (±65 m sideways,
+  10–45 m above the center line, up to 20 m/s), never crash or leave it. Own boost packs: a bot
+  steers for the next one with its level's `packChance` (easy 30 %, normal 60 %, hard always),
+  right after passing the last one; inside the 48 m cube = full bar. Boost like a player (same energy bar,
   drain, refill, lockout): start at `boostAt`, stop at `boostStop`. Levels: easy 90 % speed + rare
   boosts, normal 100 %, hard 105 % + boosts whenever the bar allows. Planes in turn (Arrow, Twin,
   Stingray, Halo), random names from `CONFIG.npcNames` (none twice), name tags like players.
