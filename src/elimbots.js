@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { scene, clamp, damp } from './core.js';
 import { state, speedFactor } from './state.js';
-import { frameAt, startPlace, packAt, packS, packsUpTo } from './trackgen.js';
+import { frameAt, startPlace, packAt, packS, packsUpTo, packHeightAt, botRoom } from './trackgen.js';
 import { SKINS } from './planes.js';
 import { PLAYER_COLORS } from './players.js';
 
@@ -49,13 +49,14 @@ export function startBots(count, levelName) {
       id, slot, name, plane, color: PLAYER_COLORS[slot],
       root, model: built.group, engines: built.engines, engineMat,
       s: CONFIG.track.startS, u: (slot - 3.5) * CONFIG.track.gridGap, v: 0, // along, sideways, above the center line
-      uTarget: 0, vTarget: 0, uVel: 0, vVel: 0, nextWeave: 2 + Math.random() * 2,
+      uAim: 0, vAim: 0, // where it drifts to, as a share of the free room: -1..1 sideways, 0..1 up
+      uVel: 0, vVel: 0, nextWeave: 2 + Math.random() * 2,
       speed: 0, boost: 1, boostLock: 0, boosting: false, wait: 0,
       nextPack: 0, packU: 0, goForPack: false, packs: 0, // the next boost pack ahead: where, and does it steer for it
       yaw: Math.atan2(-start.dir.x, -start.dir.z), bank: 0,
       pos: start.pos.clone(), shown: true, exploding: false, out: false,
     };
-    b.uTarget = b.u;
+    b.uAim = clamp(b.u / botRoom(b.s).u, -1, 1); // (keeps its start lane at first)
     nextPack(b);
     root.position.copy(b.pos);
     root.quaternion.setFromUnitVectors(tmp.set(0, 0, -1), start.dir);
@@ -104,7 +105,7 @@ function nextPack(b) {
 function checkPacks(b) {
   if (b.s < packS(b.nextPack)) return;
   const half = CONFIG.healthPackHitbox / 2;
-  if (b.boost < 1 && Math.abs(b.u - b.packU) < half && Math.abs(b.v - CONFIG.track.packHeight) < half) {
+  if (b.boost < 1 && Math.abs(b.u - b.packU) < half && Math.abs(b.v - packHeightAt(b.s)) < half) {
     b.boost = 1;
     b.boostLock = 0;
     b.packs++; // (picked up: tests)
@@ -113,24 +114,49 @@ function checkPacks(b) {
   nextPack(b);
 }
 
-// a new place in the corridor to drift to, every few seconds (or the next boost pack)
-function weave(b, dt) {
-  b.nextWeave -= dt;
-  if (b.goForPack && packS(b.nextPack) - b.s < CONFIG.elimBotPackAim) {
-    b.uTarget = b.packU;
-    b.vTarget = CONFIG.track.packHeight;
-    b.nextWeave = Math.max(b.nextWeave, 1);
-  } else if (b.nextWeave <= 0) {
-    b.nextWeave = CONFIG.elimBotWeaveTime * (0.6 + Math.random() * 0.8);
-    b.uTarget = (Math.random() * 2 - 1) * CONFIG.elimBotWeaveWide;
-    b.vTarget = CONFIG.elimBotHeight[0] + Math.random() * (CONFIG.elimBotHeight[1] - CONFIG.elimBotHeight[0]);
+// the free room a bot keeps to: the narrowest of the points just ahead (a cave or a narrow street
+// coming up: it moves in early)
+function roomAhead(s) {
+  const room = { u: Infinity, v0: -Infinity, v1: Infinity };
+  for (const d of CONFIG.elimBotLookAhead) {
+    const r = botRoom(s + d);
+    room.u = Math.min(room.u, r.u);
+    room.v0 = Math.max(room.v0, r.v0);
+    room.v1 = Math.min(room.v1, r.v1);
   }
+  if (room.v0 > room.v1) room.v0 = room.v1 = (room.v0 + room.v1) / 2;
+  return room;
+}
+
+// a new place in the free room to drift to, every few seconds (or the next boost pack)
+function weave(b, dt) {
+  const room = roomAhead(b.s);
+  let uTarget, vTarget;
+  b.nextWeave -= dt;
+  if (b.nextWeave <= 0) {
+    b.nextWeave = CONFIG.elimBotWeaveTime * (0.6 + Math.random() * 0.8);
+    b.uAim = Math.random() * 2 - 1;
+    b.vAim = Math.random();
+  }
+  if (b.goForPack && packS(b.nextPack) - b.s < CONFIG.elimBotPackAim) {
+    uTarget = b.packU;
+    vTarget = packHeightAt(packS(b.nextPack));
+  } else {
+    uTarget = b.uAim * room.u;
+    vTarget = room.v0 + b.vAim * (room.v1 - room.v0);
+  }
+  uTarget = clamp(uTarget, -room.u, room.u);
+  vTarget = clamp(vTarget, room.v0, room.v1);
   // spring toward the target, limited sideways speed: smooth curves, no jerks
   const max = CONFIG.elimBotWeaveSpeed;
-  b.uVel += (clamp((b.uTarget - b.u) * 0.5, -max, max) - b.uVel) * damp(1.5, dt);
-  b.vVel += (clamp((b.vTarget - b.v) * 0.5, -max, max) - b.vVel) * damp(1.5, dt);
+  b.uVel += (clamp((uTarget - b.u) * 0.5, -max, max) - b.uVel) * damp(1.5, dt);
+  b.vVel += (clamp((vTarget - b.v) * 0.5, -max, max) - b.vVel) * damp(1.5, dt);
   b.u += b.uVel * dt;
   b.v += b.vVel * dt;
+  // never outside the room where it is right now (nothing can be hit there)
+  const here = botRoom(b.s);
+  b.u = clamp(b.u, -here.u, here.u);
+  b.v = clamp(b.v, here.v0, here.v1);
 }
 
 // every frame (elimination.js); racing: false during the countdown (the bots wait on the line)

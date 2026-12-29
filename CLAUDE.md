@@ -53,8 +53,8 @@ src/controls.js     control schemes (WASD / Arrow-Keys / Mouse): reading steer /
 src/audio.js        wind noise, beeps, laser hum, flight music; sound channels (wind / guns / effects /
                     music) + settings
 src/world.js        ground, race track (pillars + rings), open world city + border
-src/trackgen.js     Elimination Race track: endless seeded center line, chunks (terrain, poles, trees),
-                    progress lookup (locate), corridor / ground / tree hits
+src/trackgen.js     Elimination Race track: endless seeded center line, biomes (City, Countryside, Canyon,
+                    Cave), chunks, progress lookup (locate), solid / off-track checks, bots' free room
 src/rewards.js      progression: unlocked planes + their conditions' texts (saved in localStorage)
 src/planes.js       player ship + plane skins incl. gold versions (SKINS, setSkin, stepSkin)
 src/effects.js      speed lines, explosions, per-frame visual effects
@@ -182,30 +182,47 @@ Dogfight (built, `state.dogfight`, dogfight.js; values: Dogfight block in `CONFI
   a view marker (square in their color + name + distance for 3 s when they come into view, see
   `updateSpotting` in npcs.js). "Fly together" keeps the always-visible name tags.
 
-Elimination Race (step 1 built: mode + countryside track; `state.elim`, world `elim`,
+Elimination Race (built: mode, 4 biomes, Singleplayer bots; `state.elim`, world `elim`,
 elimination.js + trackgen.js; values: Elimination Race block + `track` in `CONFIG`):
 - Lobby match option "Elimination Race (no weapons)" (`lobby.match.elim`). Needs ≥ 2 players; no
   joining a running race (start button off, `fly` refused). At every start the host picks a new
   `lobby.match.seed`; everyone builds the same track from it (`buildTrack`).
 - Track (trackgen.js): center line sampled every 10 m; heading = 3 sine waves (sum ≤ 75°, tightest
   turn ~500 m), so it never turns back and z keeps falling (that makes `locate` easy: binary search
-  on z, then walk to the nearest sample). Height follows the hills (averaged) with clearance waves,
-  never below `minClear` above any hill inside the corridor. Built in 400 m chunks from the last
-  racer to 2.5 km ahead of the leader, removed behind (terrain strip ±400 m with field colors, poles
-  every 40 m: cyan left / pink right, trees). The ground plane follows the camera (40 m tiles,
-  green tint, 0.5 m lower). Terrain triangles are counter-clockwise seen from above (faces up:
-  the other way round the hills are drawn hollow). Planned: more sections (overground canyon, city,
-  caves).
-- Corridor: |u| > 100 m (`halfWidth`, 200 m wide) = off track (above: only the stalling ceiling):
-  back on the center line at the same place, 70 % speed, short protection, "OFF TRACK" (also shown
-  within 20 m of the edge).
-  Ground / trees = crash: explode, back on the track where you crashed after 1 s.
+  on z, then walk to the nearest sample). Built in 400 m chunks from the last racer to 2.5 km ahead
+  of the leader, removed behind (terrain strip ±400 m, columns every 8 m within ±160 m, 40 m
+  beyond). The ground plane follows the camera (40 m tiles, green tint, 0.5 m lower). Terrain
+  triangles are counter-clockwise seen from above (faces up: the other way round they're hollow).
+- Biomes (`biomeAt`): sections of `section` (2500) m in the fixed order **City → Countryside →
+  Canyon → Cave**, then again; the start line is in the City. **Harder along the track**: every
+  pair [start, hardest] in `CONFIG.track` goes from the first to the second value over the first
+  `rampLength` (25 km): narrower streets / corridor / canyon / cave, more sky bridges, arches,
+  spikes. Center line height: Countryside follows the hills (averaged, clearance waves, never below
+  `minClear` above a hill in the corridor); City / Canyon / Cave a gentle wave around `base` (60 m);
+  the hills fade in / out over `blend` (400 m), so the heights join smoothly.
+  - City: flat street (half width `street` 80 → 55 m) between buildings (one per side every 60 m,
+    8 m gaps, 70–260 m tall but ≥ 60 m above the track, 40–80 m deep), sky bridges across the street
+    (chance 5 → 22 % per building, bottom 50–95 m above the center line).
+  - Countryside: hills, fields, trees, glowing poles at ±`halfWidth` (100 → 80 m): cyan left, pink right.
+  - Canyon: sandy floor 30 m below the center line (half width 85 → 50 m), walls rising over 30 m
+    to the rim 110 m above it, plateau beyond; the walls grow over its first 400 m; rock arches
+    across it (3 → 12 % per 100 m, bottom 45–65 m above the center line).
+  - Cave: an elliptic tunnel (`rx` 60 → 42, `ry` 42 → 34 m, ±12 % waves) through a mountain 110 m
+    above the center line, rock faces with an elliptic hole at both mouths, stalactites +
+    stalagmites (8 → 26 per chunk; tips never inside `band` −12 .. +20 m), glowing crystals; deep
+    inside, the fog + sky turn dark (`followGround`).
+- Solid (`solidAt`, from the same functions the meshes are built from): ground + canyon walls,
+  buildings, sky bridges, arches, trees, the tunnel wall (1.5 m plane size), spikes = crash:
+  explode, back on the track where you crashed after 1 s. Off track (`corridorAt`): only at the
+  side past the corridor (City: street, above the roofs; Countryside: the poles; Canyon: past the
+  rim): back on the center line at the same place, 70 % speed, short protection, "OFF TRACK"
+  (shown within 20 m of the poles in the Countryside only). Above: only the stalling ceiling.
 - Boost packs (same blue model as in the city, `boostPackModel` in survival.js): every `boostGap`
-  (1000) m from `boostFirst` (600) m, left / middle / right of the corridor (±60 m, from the seed:
-  the same for everyone), `packHeight` (15) m above the center line. **Every player has their own**:
+  (1000) m from `boostFirst` (600) m, left / middle / right inside the bots' free room (from the
+  seed: the same for everyone), `packHeight` (15) m above the center line (Cave: on it). **Every player has their own**:
   taking one hides it only on your screen (no messages). Pickup like in the city (48 m cube, fills
   the bar + ends the lockout, not at a full bar). Only the packs near the racers exist (elimination.js).
-- Start: all side by side on the start line (20 m apart by slot). No weapons, players fly through
+- Start: all side by side on the start line (16 m apart by slot). No weapons, players fly through
   each other, name tags like "Fly together". The other players' planes live in the scene (not the
   city's group).
 - Each player measures its own progress (m along the track) and sends `eprog` 10×/s; the host keeps
@@ -227,8 +244,12 @@ elimination.js + trackgen.js; values: Elimination Race block + `track` in `CONFI
   of the line (`SOLO_SLOTS` in elimbots.js), a new seed every race. Esc leaves at once; after the
   result: back to the Singleplayer menu. Unlocks nothing.
 - Bots (elimbots.js, values `elimBot*` in `CONFIG`): no physics, they move along the track at their
-  plane's cruise / boost (× speed class × level speed), weave inside the corridor (±65 m sideways,
-  10–45 m above the center line, up to 20 m/s), never crash or leave it. Own boost packs: a bot
+  plane's cruise / boost (× speed class × level speed), weave inside the biome's free room (`botRoom`:
+  City ±75 % of the street, 0–40 m up; Countryside ±65 %, 10–45 m; Canyon ±55 % of the floor,
+  0–35 m; Cave ±35 % of `rx`, −6..12 m; the first 30 m after a cave: still the cave's), up to 20 m/s,
+  keeping to the narrowest room of the next 1000 m (`elimBotLookAhead`), clamped to the room where
+  they are: they never crash or leave it (a test checks the room, the center line and every pack
+  over 30 km). Own boost packs: a bot
   steers for the next one with its level's `packChance` (easy 30 %, normal 60 %, hard always),
   right after passing the last one; inside the 48 m cube = full bar. Boost like a player (same energy bar,
   drain, refill, lockout): start at `boostAt`, stop at `boostStop`. Levels: easy 90 % speed + rare

@@ -11,7 +11,7 @@ import { elimHudEl, elimListEl, elimNextEl, elimLastEl, elimWarnEl, messageEl, s
 import { state, keys, fillBoost } from './state.js';
 import { beep } from './audio.js';
 import { ship } from './planes.js';
-import { locate, updateTrack, frameAt, elimGroup, packAt, packsUpTo } from './trackgen.js';
+import { locate, updateTrack, frameAt, elimGroup, packAt, packsUpTo, corridorAt, hasPoles } from './trackgen.js';
 import { boostPackModel, boostPackSound } from './survival.js';
 import { sendToHost, sendToGuest } from './net.js';
 import { PLAYER_COLORS, others, hiddenPlayers } from './players.js';
@@ -396,7 +396,8 @@ function drawHud() {
   elimNextEl.classList.toggle('low', showNext && left <= CONFIG.elimLastWarn);
   const last = showNext && mine && !mine.out && racingRows[racingRows.length - 1]?.id === myId() && left <= CONFIG.elimLastWarn;
   elimLastEl.style.display = last ? 'block' : 'none';
-  const nearEdge = !me.out && flying && Math.abs(me.u) > T.halfWidth - CONFIG.elimOffWarn;
+  // ("OFF TRACK" near the poles of the Countryside; elsewhere the edges are walls: a crash)
+  const nearEdge = !me.out && flying && hasPoles(me.s) && Math.abs(me.u) > corridorAt(me.s) - CONFIG.elimOffWarn;
   elimWarnEl.style.display = !me.out && (nearEdge || t < me.offUntil) ? 'block' : 'none';
 
   // standings: hold Tab, and at the end

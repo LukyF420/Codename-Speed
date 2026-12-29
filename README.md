@@ -30,8 +30,10 @@ The host chooses the match:
   hunts the player nearest to it and gets a random name. Shooting one down counts like a player
   kill. NPCs are in the ranking with their own kills and deaths, but only a player can win.
 - With 4, 6 and 8 players in a flight, 2 more boost packs appear each time.
-- **Elimination Race:** no weapons. Everyone races along a new, randomly generated track (rolling
-  countryside between glowing poles, 200 m wide). After 20 s the player furthest behind is out,
+- **Elimination Race:** no weapons. Everyone races along a new, randomly generated track through
+  four biomes in turn: a city street between towers with sky bridges, rolling countryside between
+  glowing poles, a deep canyon with rock arches and a dark cave with stalactites. The track gets
+  narrower and harder the farther you get. After 20 s the player furthest behind is out,
   then again every 10 s, until the last one left wins. Boost packs every kilometer: everyone has
   their own, so nobody can take yours. The standings are in the top left corner. Leaving the corridor puts you back on the track; a crash
   puts you back where you crashed. Players who are out watch the leader. Needs at least 2 players;
@@ -55,7 +57,7 @@ Pick the mode in the MODE dropdown (left of plane and speed), then press PLAY or
 | **Race** | Fly through 40 rings along a canyon track against the clock. |
 | **Open World** | Free flight over a 6 × 6 km city. Hunt the NPC planes. |
 | **Survival** | The 8 NPC planes hunt you. They get 10 % faster every minute. Survive as long as you can. |
-| **Elimination Race** | Race 1–7 bots (easy, normal or hard) along a new, randomly generated track. After 20 s the last one is out, then every 10 s. Be the last one left. |
+| **Elimination Race** | Race 1–7 bots (easy, normal or hard) along a new, randomly generated track (city, countryside, canyon, cave). After 20 s the last one is out, then every 10 s. Be the last one left. |
 
 **Speed classes** (like 50cc / 100cc / 150cc): **Subsonic**, **Transonic** (× 1.4) and
 **Supersonic** (× 1.8) make every plane faster in every mode: yours, the other players' and all

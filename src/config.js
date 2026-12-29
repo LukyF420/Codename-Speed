@@ -290,13 +290,13 @@ export const CONFIG = {
   elimProgressRate: 10,    // own progress sent to the host per second
   elimStateRate: 4,        // standings sent by the host per second
   elimLastWarn: 5,         // s before an elimination the last player sees "LAST PLACE"
-  elimOffWarn: 20,         // m from the corridor edge: "OFF TRACK" warning
-  // Singleplayer: bots (elimbots.js). They follow the track (never crash), weaving inside the corridor.
+  elimOffWarn: 20,         // m from the corridor edge: "OFF TRACK" warning (Countryside)
+  // Singleplayer: bots (elimbots.js). They follow the track (never crash), weaving inside the free
+  // room of each biome (botRoom in trackgen.js).
   elimBotCounts: [1, 2, 3, 4, 5, 6, 7],
   elimBotDefault: 3,
   elimBotWeaveTime: 4,     // s: about this often a bot picks a new place in the corridor
-  elimBotWeaveWide: 65,    // m: sideways from the center line (the corridor is ±100)
-  elimBotHeight: [10, 45], // m above the center line (above the trees)
+  elimBotLookAhead: [0, 250, 500, 750, 1000], // m: a bot keeps to the narrowest free room of these points ahead
   elimBotWeaveSpeed: 20,   // m/s: at most this fast sideways / up / down
   elimBotPackAim: 1000,    // m before a boost pack a bot that goes for it steers there (1000: right after the last one)
   // speed: × their plane's cruise + boost speed (and the speed class). Boost: starts at a bar of
@@ -308,13 +308,49 @@ export const CONFIG = {
     hard: { speed: 1.05, boostAt: 0.5, boostStop: 0.05, boostWait: 0, packChance: 1 },
   },
   // the generated track (trackgen.js): a center line that never turns back (heading within
-  // ±75° of north), built in chunks ahead of the leader and removed behind the last racer
+  // ±75° of north), built in chunks ahead of the leader and removed behind the last racer.
+  // Biomes: sections of `section` m in the order City, Countryside, Canyon, Cave (then again).
+  // Harder along the track: a pair [start, hardest] goes from the first to the second value over
+  // the first rampLength m.
   track: {
     step: 10,              // m between two center line samples
     chunk: 400,            // m of track per chunk (terrain, poles, trees)
     ahead: 2500,           // m built ahead of the leader (fog ends at 1500 m)
     behind: 400,           // m kept behind the last racer
-    halfWidth: 100,        // m: the corridor (glowing poles at both edges); farther out = off track
+    section: 2500,         // m per biome section
+    blend: 400,            // m: Countryside hills fade in / out, Canyon walls grow at its start
+    rampLength: 25000,     // m until the hardest difficulty
+    base: 60,              // m: center line height in City / Canyon / Cave (+ two waves)
+    baseWaves: [15, 8],
+    halfWidth: [100, 80],  // m: Countryside corridor (glowing poles at both edges); farther out = off track
+    city: {
+      street: [80, 55],    // m: half the street width (buildings beyond)
+      lot: 60, lotGap: 8,  // m along the track per building, gap between two
+      height: [70, 260],   // m: building heights (random)
+      above: 60,           // m: but at least this far above the center line
+      depth: [40, 80],     // m: building depth away from the street
+      bridgeChance: [0.05, 0.22], // per building: a sky bridge across the street
+      bridgeLow: 50, bridgeHigh: 95, // m above the center line: the bridge's bottom (bots stay below 40)
+      bridgeThick: 9, bridgeWidth: 14,
+    },
+    canyon: {
+      floor: [85, 50],     // m: half the width at the floor
+      wallRun: 30,         // m sideways from the floor to the rim
+      depth: 30,           // m: floor below the center line
+      rim: 110,            // m: rim above the center line
+      archChance: [0.03, 0.12], // per 100 m: a rock arch across the canyon
+      archLow: 45,         // m above the center line: the arch's bottom (+ up to 20; bots stay below 35)
+      archThick: 14, archWidth: 16,
+    },
+    cave: {
+      rx: [60, 42], ry: [42, 34], // m: tunnel half width / half height (± 12 % waves)
+      top: 110,            // m: the mountain above the tunnel (above the center line)
+      hole: 100,           // m: no terrain this far beside the center line (the tunnel's place)
+      spikes: [8, 26],     // stalactites + stalagmites per chunk
+      band: [-12, 20],     // m around the center line kept free of spike tips (bots: -6 .. 12)
+      crystals: 40,        // glowing crystals per chunk
+      fog: 0x07060d,       // fog + sky color deep inside
+    },
     terrainHalf: 400,      // m of terrain on each side (hills fade out toward its edge)
     hillHeight: 70,        // m: the highest hills
     clearance: [45, 20, 10], // m above the hills: middle + two waves, never less than minClear
@@ -322,10 +358,10 @@ export const CONFIG = {
     poleGap: 40,           // m between two corridor poles
     treesPerChunk: 60,
     startS: 150,           // m along the track: the start line
-    gridGap: 20,           // m between two start places (all side by side)
+    gridGap: 16,           // m between two start places (all side by side; the start is in the City)
     boostFirst: 600,       // m along the track: the first boost pack
     boostGap: 1000,        // m between two boost packs (every player has their own)
-    packHeight: 15,        // m: boost packs above the center line
+    packHeight: 15,        // m: boost packs above the center line (Cave: on it); sideways within the bots' room
   },
 
   // Misc
